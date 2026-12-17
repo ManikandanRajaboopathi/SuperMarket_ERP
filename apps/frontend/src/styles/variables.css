@@ -1,0 +1,22 @@
+:root {
+  --bis-bg-body: #f6f7f9;
+  --bis-bg-surface: #ffffff;
+  --bis-bg-sidebar: #ffffff;
+  --bis-border-color: #eef0f3;
+  --bis-text-primary: #1e293b;
+  --bis-text-secondary: #64748b;
+  --bis-accent: #02311f;
+  --bis-accent-2: #023e24;
+  --bis-secondary: #c78005;
+  --bis-secondary-2: #f8aa25;
+  --bs-primary: #02311f;
+  --bs-primary-rgb: 2, 49, 31;
+  --bis-accent-soft: #e6f2ec;
+  --bis-sidebar-width: 260px;
+  --bis-sidebar-collapsed-width: 76px;
+  --bis-topbar-height: 60px;
+  --bis-radius: 16px;
+  --bis-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.04);
+  --bis-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+  --bis-touch-min: 44px;
+}
