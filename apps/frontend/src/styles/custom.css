@@ -1,0 +1,502 @@
+.btn {
+  border-radius: 5px;
+}
+
+.btn-primary {
+  background: radial-gradient(ellipse at center, #0e8a53 0%, #055c35 100%);
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(5, 92, 53, 0.25);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background: radial-gradient(ellipse at center, #119d5f 0%, #066b3e 100%);
+  border: 0;
+  color: #ffffff;
+}
+
+.text-bg-primary {
+  background: linear-gradient(135deg, #0b6e42 0%, #02311f 100%) !important;
+}
+
+.text-primary {
+  color: #02311f !important;
+}
+
+body {
+  background-color: var(--bis-bg-body);
+  color: var(--bis-text-primary);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  overflow-x: hidden;
+}
+
+.bis-app-shell {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
+  background-color: var(--bis-bg-body);
+}
+
+.bis-sidebar {
+  width: var(--bis-sidebar-width);
+  background-color: var(--bis-bg-sidebar);
+  border-right: 0;
+  flex-shrink: 0;
+  transition: width 0.2s ease;
+}
+
+.bis-sidebar.is-collapsed {
+  width: var(--bis-sidebar-collapsed-width);
+}
+
+.bis-sidebar.is-collapsed .bis-nav-link {
+  justify-content: center;
+  padding: 0;
+  width: 36px;
+  height: 36px;
+  margin: 0 auto;
+}
+
+.bis-sidebar-section {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  padding: 0.5rem 0.875rem 0.25rem;
+  text-transform: uppercase;
+}
+
+.bis-main-wrapper {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bis-topbar {
+  height: 60px;
+  background-color: #ffffff;
+  border-bottom: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.bis-top-pill-link {
+  padding: 0.38rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #475569;
+  text-decoration: none;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.bis-top-pill-link:hover {
+  color: #02311f;
+}
+
+.bis-top-pill-link.active {
+  background: linear-gradient(135deg, #02311f 0%, #023e24 100%);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.bis-content {
+  flex: 1;
+  padding: 1.25rem;
+}
+
+.bis-card {
+  background-color: var(--bis-bg-surface);
+  border: 1px solid var(--bis-border-color);
+  border-radius: var(--bis-radius);
+  box-shadow: var(--bis-shadow-sm);
+}
+
+.table thead th {
+  background-color: #f8fafc;
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.78rem;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.table tbody td {
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+}
+
+.table-hover > tbody > tr:hover > * {
+  --bs-table-hover-bg: #f8fafc;
+}
+
+.bis-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 34px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.9375rem;
+  border-radius: 5px;
+  color: var(--bis-text-secondary);
+  text-decoration: none;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.bis-nav-link:hover {
+  background-color: rgba(248, 170, 37, 0.14);
+  color: #c78005;
+}
+
+.bis-nav-link.active {
+  background: transparent;
+  color: #c78005;
+  font-weight: 600;
+}
+
+.bis-nav-link.active i {
+  background: radial-gradient(ellipse at center, #f8aa25 0%, #c78005 100%);
+  color: #ffffff;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  font-size: 0.95rem !important;
+  box-shadow: 0 2px 6px rgba(199, 128, 5, 0.28);
+}
+
+.bis-touch-btn {
+  min-height: var(--bis-touch-min);
+  min-width: var(--bis-touch-min);
+}
+
+/* Pill Nav Tabs (superdesign.dev style) */
+.bis-segmented-tabs {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 0.3rem;
+  border-radius: 5px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  width: 100%;
+}
+
+.bis-pill-indicator {
+  position: absolute;
+  top: 0.3rem;
+  bottom: 0.3rem;
+  left: 0;
+  border-radius: 5px;
+  background-color: #f6f7f9;
+  border: 1px solid #f1f1f1;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bis-segmented-tab {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-weight: 500;
+  font-size: 0.875rem;
+  padding: 0.48rem 1.15rem;
+  border-radius: 5px;
+  transition: color 0.2s ease;
+}
+
+.bis-segmented-tab:hover {
+  color: #0f172a;
+}
+
+.bis-segmented-tab.is-active {
+  color: #c78005;
+  font-weight: 500;
+  border-radius: 2px;
+}
+
+.bis-segmented-tab.is-active i {
+  background: radial-gradient(ellipse at center, #f8aa25 0%, #c78005 100%);
+  color: #ffffff;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 5px;
+}
+
+/* Interactive AI Trigger Button Style */
+.bis-ai-btn,
+.bis-ai-btn-outline {
+  position: relative;
+  overflow: hidden;
+  border-radius: 5px;
+  font-weight: 600;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease,
+    background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.bis-ai-btn::before,
+.bis-ai-btn-outline::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+  transition: left 0.5s ease;
+  pointer-events: none;
+}
+
+.bis-ai-btn:hover::before,
+.bis-ai-btn-outline:hover::before {
+  left: 130%;
+}
+
+.bis-ai-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(2, 49, 31, 0.35);
+}
+
+.bis-ai-btn-outline {
+  border: 1px solid #f1f1f1;
+  background-color: #f6f7f9;
+}
+
+.bis-ai-btn-outline:hover {
+  transform: translateY(-2px);
+  border-color: #e2e8f0;
+  color: #02311f;
+  background: transparent;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.bis-ai-btn:active,
+.bis-ai-btn-outline:active {
+  transform: scale(0.97);
+}
+
+.bis-ai-btn i,
+.bis-ai-btn-outline i {
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+
+.bis-ai-btn:hover i,
+.bis-ai-btn-outline:hover i {
+  transform: scale(1.15);
+}
+
+.bis-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  transform: scale(0);
+  animation: bisRippleAnim 0.55s ease-out forwards;
+  pointer-events: none;
+}
+
+.bis-ai-btn-outline .bis-ripple {
+  background: rgba(91, 141, 239, 0.28);
+}
+
+@keyframes bisRippleAnim {
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+.bis-table-action-btn {
+  border: 1px solid #f1f1f1;
+  background-color: #f6f7f9;
+  color: #475569;
+  border-radius: 2px;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.bis-table-action-btn:hover {
+  background: radial-gradient(ellipse at center, #475569 0%, #1e293b 100%);
+  border-color: #1e293b;
+  color: #ffffff;
+}
+
+.bis-table-action-edit:hover,
+.bis-table-action-success:hover {
+  background: radial-gradient(ellipse at center, #0e8a53 0%, #055c35 100%);
+  border-color: #055c35;
+  color: #ffffff;
+}
+
+.bis-table-action-danger:hover {
+  background: radial-gradient(ellipse at center, #ef4444 0%, #b91c1c 100%);
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.form-control:focus,
+.form-select:focus {
+  box-shadow: none !important;
+  outline: none !important;
+  border-color: #02311f !important;
+}
+
+.bis-select-item:hover,
+.bis-select-item.is-selected {
+  background: radial-gradient(ellipse at center, #0e8a53 0%, #055c35 100%) !important;
+  color: #ffffff !important;
+}
+
+.bis-glow-search {
+  position: relative;
+  border-radius: 999px;
+  padding: 2px;
+  background: linear-gradient(90deg, #22c55e, #eab308, #ef4444, #3b82f6, #10b981);
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.14), 0 0 6px rgba(59, 130, 246, 0.1);
+}
+
+.bis-glow-search-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background-color: #ffffff;
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+}
+
+.bis-glow-search-inner input {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  font-size: 0.8125rem;
+  width: 100%;
+  padding: 0;
+}
+
+.bis-modal-close-btn {
+  width: 28px;
+  height: 28px;
+  background-color: #f6f7f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  color: #475569;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.bis-modal-close-btn:hover {
+  background: radial-gradient(ellipse at center, #ef4444 0%, #b91c1c 100%);
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.modal-body .form-control,
+.modal-body .form-select,
+.modal-body .input-group .btn {
+  height: 31px;
+  min-height: 31px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8125rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+.modal-body .btn-sm {
+  height: 31px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+.modal-body .form-label {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin-bottom: 0.25rem;
+}
+
+.bis-dropzone {
+  border: 1.5px dashed #cbd5e1;
+  background-color: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease,
+    transform 0.2s ease;
+}
+
+.bis-dropzone:hover {
+  border-color: #0e8a53;
+  background-color: #f6fbf8;
+  box-shadow: 0 4px 14px rgba(14, 138, 83, 0.12);
+}
+
+.bis-dropzone.is-dragging {
+  border-color: #055c35;
+  background-color: #ecfdf5;
+  box-shadow: 0 0 0 4px rgba(14, 138, 83, 0.14);
+  transform: scale(1.01);
+}
+
+.bis-dropzone-icon {
+  transition: transform 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+
+.bis-dropzone:hover .bis-dropzone-icon,
+.bis-dropzone.is-dragging .bis-dropzone-icon {
+  background: radial-gradient(ellipse at center, #0e8a53 0%, #055c35 100%) !important;
+  color: #ffffff !important;
+  transform: translateY(-2px) scale(1.06);
+}
+
+@keyframes bisEmptyFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.bis-table-action-success:hover {
+  background-color: #0e8a53;
+  border-color: #0e8a53;
+  color: #ffffff;
+}
+
+.bis-tab-panel {
+  animation: bisTabFadeSlide 0.25s ease-out;
+}
+
+@keyframes bisTabFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
