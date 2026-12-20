@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import logoImg from '../../assets/images/logo.png';
 import logo1 from '../../assets/images/logo-1.png';
+import { useFeatureConfig } from '../../services/featureConfigService';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: 'bi-speedometer2' },
@@ -23,7 +24,14 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const navigate = useNavigate();
+  const config = useFeatureConfig();
   const userInitial = (localStorage.getItem('yaazhi_user') || 'Y').trim().charAt(0).toUpperCase();
+
+  const isVisible = (item: { to: string }) =>
+    item.to !== '/billing' || config.posBillingEnabled;
+  const mainMenu = NAV_ITEMS.slice(0, 4).filter(isVisible);
+  const operations = NAV_ITEMS.slice(4, 8).filter(isVisible);
+  const general = NAV_ITEMS.slice(8).filter(isVisible);
 
   const matchesSearch = (label: string) =>
     !navSearch.trim() || label.toLowerCase().includes(navSearch.toLowerCase());
@@ -64,7 +72,7 @@ export function AppLayout() {
 
         <nav className="d-flex flex-column gap-1">
           {!collapsed && <div className="bis-sidebar-section">Main Menu</div>}
-          {NAV_ITEMS.slice(0, 4)
+          {mainMenu
             .filter((item) => matchesSearch(item.label))
             .map((item) => (
               <NavLink
@@ -80,7 +88,7 @@ export function AppLayout() {
             ))}
 
           {!collapsed && <div className="bis-sidebar-section mt-2">Operations</div>}
-          {NAV_ITEMS.slice(4, 8)
+          {operations
             .filter((item) => matchesSearch(item.label))
             .map((item) => (
               <NavLink
@@ -95,7 +103,7 @@ export function AppLayout() {
             ))}
 
           {!collapsed && <div className="bis-sidebar-section mt-2">General</div>}
-          {NAV_ITEMS.slice(8)
+          {general
             .filter((item) => matchesSearch(item.label))
             .map((item) => (
               <NavLink
@@ -133,7 +141,7 @@ export function AppLayout() {
         </div>
         <div className="offcanvas-body">
           <nav className="d-flex flex-column gap-1">
-            {NAV_ITEMS.map((item) => (
+            {NAV_ITEMS.filter(isVisible).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

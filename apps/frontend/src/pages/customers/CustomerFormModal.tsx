@@ -28,8 +28,6 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   const [pincode, setPincode] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [gstin, setGstin] = useState('');
-  const [openingBalance, setOpeningBalance] = useState('0');
-  const [creditLimit, setCreditLimit] = useState('5000');
   const [status, setStatus] = useState<CustomerStatus>('Active');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -47,8 +45,6 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       setPincode(editingCustomer.pincode || '');
       setBusinessName(editingCustomer.businessName || '');
       setGstin(editingCustomer.gstin || '');
-      setOpeningBalance(String(editingCustomer.openingBalance ?? 0));
-      setCreditLimit(String(editingCustomer.creditLimit ?? 5000));
       setStatus(editingCustomer.status || 'Active');
       setNotes(editingCustomer.notes || '');
     } else {
@@ -63,8 +59,6 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       setPincode('');
       setBusinessName('');
       setGstin('');
-      setOpeningBalance('0');
-      setCreditLimit('5000');
       setStatus('Active');
       setNotes('');
     }
@@ -101,8 +95,9 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       pincode: pincode.trim() || undefined,
       businessName: businessName.trim() || undefined,
       gstin: gstin.trim() || undefined,
-      openingBalance: Number(openingBalance) || 0,
-      creditLimit: Number(creditLimit) || 0,
+      // Credit fields are hidden in 00B; preserve any stored values on edit, never invent them.
+      openingBalance: editingCustomer?.openingBalance ?? 0,
+      creditLimit: editingCustomer?.creditLimit ?? 0,
       status,
       notes: notes.trim() || undefined,
       createdAt: editingCustomer?.createdAt || new Date().toISOString(),
@@ -211,24 +206,6 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   className="form-control bis-input-31"
                   value={gstin}
                   onChange={(e) => setGstin(e.target.value)}
-                />
-              </div>
-              <div className="col-6 col-md-4">
-                <label className="form-label small text-muted mb-1">Opening Balance (₹)</label>
-                <input
-                  type="number"
-                  className="form-control bis-input-31"
-                  value={openingBalance}
-                  onChange={(e) => setOpeningBalance(e.target.value)}
-                />
-              </div>
-              <div className="col-6 col-md-4">
-                <label className="form-label small text-muted mb-1">Credit Limit (₹)</label>
-                <input
-                  type="number"
-                  className="form-control bis-input-31"
-                  value={creditLimit}
-                  onChange={(e) => setCreditLimit(e.target.value)}
                 />
               </div>
             </div>

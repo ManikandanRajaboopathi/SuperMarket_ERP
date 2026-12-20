@@ -115,3 +115,14 @@ Customer credit/receivables · independent terminal offline billing · batch/exp
 | Backup retention/RPO/RTO | 14 | Phase 14 gate |
 
 No pending policy may be silently assumed in code — see [`DECISION_LOG.md`](DECISION_LOG.md).
+
+## 13. Feature configuration — optional POS billing & product barcode (✅ prototype implemented; backend enforcement pending)
+
+1. POS Billing is optional and **disabled by default**. When disabled: POS nav and checkout surfaces are hidden, direct route access is blocked, and creation of new POS sales, returns and exchanges is blocked; read-only invoices, held bills, history, stock, payments, reports and all non-POS workflows remain fully available.
+2. Manual stock-out (inventory adjustment) is never a sales invoice and never creates invoice, payment or loyalty effects.
+3. Product barcodes are **optional by default**: blank barcodes are valid, never duplicate-error, and accepted by CSV import. When barcode-required mode is enabled, POS flags and blocks products without a non-empty barcode (add disabled) — barcodes are never invented and products are never modified to comply. Products page shows the noncompliant count.
+4. Feature changes save immediately, persist across reloads, propagate to all open views without manual refresh, and never overwrite unrelated settings.
+5. An active POS checkout is never silently discarded: the cart survives navigation and reload; POS cannot be disabled while an active checkout exists until it is completed, held or explicitly cleared.
+6. Feature availability is independent of user permissions; permissions still govern what users may do wherever permission-gated endpoints exist.
+7. Stock movements and operational records reference **Product IDs, never barcodes**. SKU is a unique operational identifier; Product ID is canonical; `Product` ↔ `ProductBarcode` is 0..*.
+8. Prototype enforcement (frontend `featureConfigService`, `yaazhi_feature_config_v1`) is temporary. Before production, backend `StoreSettings` must enforce these rules server-side: authorized changes, audit logging, sync to cloud, defaults off — see [`API_CONTRACTS.md`](API_CONTRACTS.md) settings section and ADR-018.

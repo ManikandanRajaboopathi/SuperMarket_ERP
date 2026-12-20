@@ -37,12 +37,12 @@ const CONDITIONS: ProductCondition[] = [
   'Opened / Used',
 ];
 
+// Store Credit is hidden in 00B; historical records keep their stored refund method.
 const REFUND_METHODS: RefundMethod[] = [
   'Cash Refund',
   'UPI Refund',
   'Card Refund',
   'Bank Transfer',
-  'Store Credit',
 ];
 
 export const CreateReturnTab: React.FC<CreateReturnTabProps> = ({

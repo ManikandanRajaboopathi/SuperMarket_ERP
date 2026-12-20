@@ -22,6 +22,7 @@ Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`BUSINESS_RULES.md`](BUSINES
 | Timestamps | `createdAt`/`updatedAt TIMESTAMPTZ`; business dates in `Asia/Kolkata` |
 | Deactivation | Prefer `isActive BOOLEAN` over row deletion for master data |
 | Financial docs | Immutable after posting; corrected via reversal + replacement rows |
+| Product references | Operational records (`StockMovement`, `InvoiceLine`, purchase lines…) reference **Product IDs — never barcodes**; SKU is a unique operational id, Product ID is canonical |
 | Naming | `snake_case` tables/columns; Prisma model mapping provided at migration time |
 
 ## 2. Migration strategy (approved)
@@ -54,7 +55,7 @@ Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`BUSINESS_RULES.md`](BUSINES
 - `Unit` — id, name, symbol (e.g. kg, pc).
 - `TaxCategory` — id, code, name, description (HSN/applicable classification placeholder; rates **pending** policy — no invented GST rates).
 - `Product` — id, branchId, sku (unique per branch), name, categoryId?, unitId, taxCategoryId?, hsnCode?, isBatchTracked? (reserved, unused in MVP), isActive, createdAt/updatedAt.
-- `ProductBarcode` — id, productId, barcode (unique globally). **Multiple unique barcodes per product** (one row per barcode).
+- `ProductBarcode` — id, productId, barcode (unique globally). **Multiple unique barcodes per product** (one row per barcode): `Product` ↔ `ProductBarcode` is **0..\*** — barcodes are optional (NULL/blank barcodes exempt from uniqueness; never a duplicate error). Barcode-required mode is a POS sale-time policy, not a schema constraint; no fictional barcodes are generated.
 - `ProductPrice` — id, productId, priceType (`MRP|SELLING`…), sellingPriceExclTax?, sellingPriceInclTax?, effectiveFrom, effectiveTo? — supports both GST-inclusive and GST-exclusive pricing display.
 
 ### Phase 04 — Inventory
@@ -155,6 +156,7 @@ erDiagram
 
 ## 7. Deferred schema work (explicit, not zero-migration)
 
+- **Store settings (`StoreSettings`):** store-level feature toggles (`posBillingEnabled`, `barcodeRequired`, both default `false`) — prototype today via frontend `featureConfigService` (`yaazhi_feature_config_v1`); future table (key/value per branch, `updatedBy`, `updatedAt`) must be authorized, audited and outbox-synced before production — phase assignment pending (see ADR-018).
 - **Batch/expiry:** add `StockBatch`, batch columns on `StockMovement`/`StockBalance` — future migration + policy.
 - **Multi-branch:** inter-branch transfer documents, branch admin tables — future migration + policy.
 - **Statutory invoice extras:** columns confirmed once GST policy is approved (Phase 03/08 gates) — no invented fields beyond the approved foundation list.

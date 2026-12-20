@@ -36,7 +36,6 @@ export const CustomerReportsTab: React.FC<CustomerReportsTabProps> = ({
               <th>Mobile</th>
               <th className="text-center">Bills</th>
               <th className="text-end">Total Purchase</th>
-              <th className="text-end">Outstanding</th>
             </tr>
           </thead>
           <tbody>
@@ -47,7 +46,6 @@ export const CustomerReportsTab: React.FC<CustomerReportsTabProps> = ({
                 <td>{c.mobile}</td>
                 <td className="text-center">{c.bills}</td>
                 <td className="text-end fw-bold text-success">₹{c.spent.toFixed(2)}</td>
-                <td className="text-end text-danger">₹{(c.openingBalance || 0).toFixed(2)}</td>
               </tr>
             ))}
           </tbody>

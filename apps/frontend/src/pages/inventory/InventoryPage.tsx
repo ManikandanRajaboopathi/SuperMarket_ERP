@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Download, History, SlidersHorizontal } from 'lucide-react';
+import { Download, History, SlidersHorizontal } from 'lucide-react';
 import { ActionTriggerButton } from '../../components/common/ActionTriggerButton';
 import {
   ExpiryBatch,
@@ -22,14 +22,13 @@ import { StockAdjustmentTransferTab } from './StockAdjustmentTransferTab';
 import { StockHistoryValuationTab } from './StockHistoryValuationTab';
 import { StockInOutTab } from './StockInOutTab';
 
+// Transfer and expiry are hidden in 00B (components retained for a future phase).
 type InvTab =
   | 'current'
   | 'in'
   | 'out'
   | 'adjustment'
-  | 'transfer'
   | 'low'
-  | 'expiry'
   | 'history'
   | 'valuation';
 
@@ -50,9 +49,7 @@ export function InventoryPage() {
     in: null,
     out: null,
     adjustment: null,
-    transfer: null,
     low: null,
-    expiry: null,
     history: null,
     valuation: null,
   });
@@ -83,12 +80,6 @@ export function InventoryPage() {
     (s, p) => s + (stockMap[p.id] || 0) * p.purchasePrice,
     0
   );
-  const nearExpiryCount = batches.filter((b) => {
-    const diff = Math.ceil(
-      (new Date(b.expiryDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-    );
-    return diff <= 30;
-  }).length;
 
   const handleManualStockChange = (
     productId: string,
@@ -102,7 +93,7 @@ export function InventoryPage() {
       productId,
       productName: prod.name,
       delta,
-      type: delta >= 0 ? 'PURCHASE_IN' : 'PURCHASE_RETURN_OUT',
+      type: delta >= 0 ? 'ADJUSTMENT_IN' : 'ADJUSTMENT_OUT',
       referenceNumber: ref,
     });
     if (!res.success) {
@@ -146,7 +137,7 @@ export function InventoryPage() {
               Inventory &amp; Stock Management
             </h1>
             <p className="text-secondary small mb-0">
-              Monitor live stock, adjustments, expiry batches, and valuation.
+              Monitor live stock, adjustments and valuation.
             </p>
           </div>
           <div className="d-flex flex-wrap gap-2">
@@ -155,12 +146,6 @@ export function InventoryPage() {
               icon={<History size={15} strokeWidth={1.8} />}
               variant="outline"
               onTrigger={() => setActiveTab('history')}
-            />
-            <ActionTriggerButton
-              label="Stock Transfer"
-              icon={<ArrowLeftRight size={15} strokeWidth={1.8} />}
-              variant="outline"
-              onTrigger={() => setActiveTab('transfer')}
             />
             <ActionTriggerButton
               label="Export Stock Report"
@@ -178,7 +163,7 @@ export function InventoryPage() {
         </div>
       </div>
 
-      {/* 6 Summary Cards */}
+      {/* Summary Cards */}
       <div className="row g-3 mb-3">
         <div className="col-6 col-md-4 col-xl-2">
           <div
@@ -213,12 +198,6 @@ export function InventoryPage() {
             <div className="h5 fw-bold mb-0">₹{totalStockValue.toFixed(0)}</div>
           </div>
         </div>
-        <div className="col-6 col-md-4 col-xl-2">
-          <div className="bis-card p-3">
-            <div className="text-secondary small">Near Expiry</div>
-            <div className="h5 fw-bold mb-0 text-danger">{nearExpiryCount}</div>
-          </div>
-        </div>
       </div>
 
       {/* Section Tabs */}
@@ -234,9 +213,7 @@ export function InventoryPage() {
               { id: 'in', label: 'Stock In' },
               { id: 'out', label: 'Stock Out' },
               { id: 'adjustment', label: 'Adjustment' },
-              { id: 'transfer', label: 'Transfer' },
               { id: 'low', label: 'Low Stock' },
-              { id: 'expiry', label: 'Expiry' },
               { id: 'history', label: 'History' },
               { id: 'valuation', label: 'Valuation' },
             ] as const
@@ -273,9 +250,9 @@ export function InventoryPage() {
             onManualStockChange={handleManualStockChange}
           />
         )}
-        {(activeTab === 'adjustment' || activeTab === 'transfer') && (
+        {activeTab === 'adjustment' && (
           <StockAdjustmentTransferTab
-            mode={activeTab}
+            mode="adjustment"
             products={products}
             stockMap={stockMap}
             transfers={transfers}
@@ -288,9 +265,9 @@ export function InventoryPage() {
             }}
           />
         )}
-        {(activeTab === 'low' || activeTab === 'expiry') && (
+        {activeTab === 'low' && (
           <LowStockExpiryTab
-            mode={activeTab}
+            mode="low"
             products={products}
             categories={categories}
             stockMap={stockMap}

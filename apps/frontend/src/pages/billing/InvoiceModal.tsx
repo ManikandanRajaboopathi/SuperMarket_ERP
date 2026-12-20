@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import logoImg from '../../assets/images/logo.png';
-import { SalesInvoice } from '../../types/billing';
+import { paymentLabel, SalesInvoice } from '../../types/billing';
 
 interface InvoiceModalProps {
   invoice: SalesInvoice | null;
@@ -108,7 +108,7 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
                   <span>₹{invoice.grandTotal.toFixed(2)}</span>
                 </div>
                 <div className="d-flex justify-content-between text-secondary mt-1">
-                  <span>Paid ({invoice.paymentMethod})</span>
+                  <span>Paid ({paymentLabel(invoice.paymentMethod)})</span>
                   <span>₹{invoice.amountReceived.toFixed(2)}</span>
                 </div>
                 <div className="d-flex justify-content-between text-secondary">

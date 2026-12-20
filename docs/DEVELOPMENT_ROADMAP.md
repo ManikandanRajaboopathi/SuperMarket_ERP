@@ -31,9 +31,10 @@ Legend: 🟢 business requirement · 🟡 approved technical decision · ⏳ pen
 - **Exclusions:** no code, schema, migrations, deps, commits.
 - **Completion:** ✅ Docs written, verified. **Gate:** passed — architecture approved 18 Dec 2026.
 
-## Phase 00B — Critical prototype stabilization ⏳ READY FOR PLANNING
+## Phase 00B — Critical prototype stabilization ✅ IMPLEMENTATION COMPLETE (Parts A+B+C) — ⏳ AWAITING OWNER QA & APPROVAL
 - **Objective:** Classify and contain prototype defects **before** API integration, without heavy investment in soon-to-be-replaced `localStorage` logic.
 - **Scope:** triage known defects into four buckets — (a) immediate stabilization (e.g. stock storage-key mismatch `yaazhi_inventory_stock_v1` vs `yaazhi_stock_v1`), (b) fix during authoritative API integration (percent-vs-flat discount, `'Cash'` vs `'CASH'` tender drift, walk-in id mismatch, duplicate checkout risk), (c) hide because excluded from MVP (batch/expiry tabs, transfer tab, customer credit fields), (d) defer. Orphan demo seeds removed or clearly marked.
+- **Part C (delivered):** optional POS billing + optional product barcode as prototype-level feature flags (both default off) via centralized `featureConfigService` + Settings page; POS-disabled hiding/route-blocking with active-checkout preservation (never silently discarded); barcode-required flag+block at POS without inventing barcodes; barcode-independent product/purchase/inventory workflows; amendments across the 11 architecture docs (ADR-018). No database, migration or API changes.
 - **Database/migrations:** none.
 - **APIs:** none.
 - **UI:** preserve branding; prefer hide/disable over delete.
@@ -179,7 +180,7 @@ Legend: 🟢 business requirement · 🟡 approved technical decision · ⏳ pen
 |---|---|---|---|
 | 00 | Audit | — | ✅ done |
 | 00A | Architecture & docs | — | ✅ done |
-| 00B | Prototype stabilization | 1–2 | ⏳ ready |
+| 00B | Prototype stabilization | 1–2 | ✅ impl. complete — QA pending |
 | 01 | Foundation + test harness + sync PoC | 3–4 | not started |
 | 02 | Auth & RBAC | 2–3 | not started |
 | 03 | Products/pricing/GST foundation | 3–4 | not started |

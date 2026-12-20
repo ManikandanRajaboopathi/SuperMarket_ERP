@@ -13,14 +13,12 @@ const DEFAULT_CATEGORIES: ProductCategory[] = [
 
 const DEFAULT_PRODUCTS: Product[] = [];
 
+// Read-pure: absent key stays absent, intentionally empty stays empty. Categories are
+// reference data and remain seeded on first use.
 export function loadProducts(): Product[] {
   try {
     const raw = localStorage.getItem(PRODUCTS_KEY);
-    if (!raw) {
-      localStorage.setItem(PRODUCTS_KEY, JSON.stringify([]));
-      return [];
-    }
-    return JSON.parse(raw) as Product[];
+    return raw ? (JSON.parse(raw) as Product[]) : [];
   } catch {
     return [];
   }

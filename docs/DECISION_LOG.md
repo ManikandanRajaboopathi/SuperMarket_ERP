@@ -71,6 +71,10 @@ Independent terminal offline billing · customer credit/receivables · batch & e
 ## ADR-017 — Roadmap & effort estimate ✅ ACCEPTED
 **Decision:** sequence 00✅ → 00A✅ → 00B → 01…17 with owner gates per phase (see DEVELOPMENT_ROADMAP.md); ~30–45 working days at 5–6 h/day AI-assisted; free/efficient models for CRUD/UI/docs, stronger reasoning models for DB/auth/inventory/GST/POS/loyalty/returns/sync correctness paths.
 
+## ADR-018 — Optional POS billing & product barcode (prototype feature flags) ✅ ACCEPTED
+**Decision:** POS Billing and Product Barcode are optional store features, both **default OFF** in the prototype, controlled by a centralized frontend feature config (`yaazhi_feature_config_v1` via `featureConfigService`; Settings page switches; changes propagate without refresh; unrelated settings never overwritten; feature availability independent of user permissions). Disabled POS hides nav/checkout and blocks new POS sales/returns/exchange creation while keeping read-only invoices, held bills, history, stock, payments, reports and all non-POS workflows; an active checkout persists in sessionStorage (`yaazhi_pos_cart_v1`) and POS cannot be disabled until the cart is completed, held or explicitly cleared — never silently discarded. Barcode-optional mode supports blank barcodes (no duplicate errors, CSV import accepts blanks, name/SKU lookup); barcode-required mode flags and blocks non-empty-barcode-missing products at POS without generating fictional barcodes or modifying products. Stock movements reference Product IDs, never barcodes; SKU stays a unique operational id, Product ID canonical; `Product` ↔ `ProductBarcode` 0..*.
+**Consequences:** prototype-level enforcement only — backend `StoreSettings` endpoints must be authorized, audited and outbox-synced before production (see API_CONTRACTS settings section); no Prisma schema or migration changes in 00B; product/purchase/inventory workflows remain barcode-independent; backend enforcement phase remains owner-gated.
+
 ---
 
 ## Change history
@@ -78,3 +82,4 @@ Independent terminal offline billing · customer credit/receivables · batch & e
 | Date | Change |
 |---|---|
 | 18 Dec 2026 | ADR-001…017 created with architecture v1.0 approval (Phase 00A). |
+| 18 Dec 2026 | ADR-018 added — Phase 00B Part C, optional POS billing & product barcode feature flags. |

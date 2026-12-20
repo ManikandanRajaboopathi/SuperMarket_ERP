@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { SalesInvoice } from '../../types/billing';
+import { paymentLabel, POS_METHODS, SalesInvoice } from '../../types/billing';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { ActionTriggerButton } from '../../components/common/ActionTriggerButton';
 
@@ -17,7 +17,7 @@ export const SalesHistoryTab: React.FC<SalesHistoryTabProps> = ({ sales, onViewI
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return sales.filter((s) => {
-      if (paymentFilter !== 'ALL' && s.paymentMethod !== paymentFilter) return false;
+      if (paymentFilter !== 'ALL' && paymentLabel(s.paymentMethod) !== paymentFilter) return false;
       if (dateFrom && s.dateTime.slice(0, 10) < dateFrom) return false;
       if (dateTo && s.dateTime.slice(0, 10) > dateTo) return false;
       if (!q) return true;
@@ -53,7 +53,7 @@ export const SalesHistoryTab: React.FC<SalesHistoryTabProps> = ({ sales, onViewI
       (s.itemDiscount + s.billDiscount).toFixed(2),
       s.gstAmount.toFixed(2),
       s.grandTotal.toFixed(2),
-      s.paymentMethod,
+      paymentLabel(s.paymentMethod),
       s.status,
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -86,11 +86,7 @@ export const SalesHistoryTab: React.FC<SalesHistoryTabProps> = ({ sales, onViewI
             onChange={setPaymentFilter}
             options={[
               { value: 'ALL', label: 'All Methods' },
-              { value: 'CASH', label: 'Cash' },
-              { value: 'UPI', label: 'UPI' },
-              { value: 'CARD', label: 'Card' },
-              { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
-              { value: 'SPLIT', label: 'Split (Cash+UPI)' },
+              ...POS_METHODS.map((value) => ({ value, label: value })),
             ]}
           />
         </div>
@@ -164,7 +160,7 @@ export const SalesHistoryTab: React.FC<SalesHistoryTabProps> = ({ sales, onViewI
                     ₹{s.grandTotal.toFixed(2)}
                   </td>
                   <td>
-                    <span className="badge bg-light text-dark border">{s.paymentMethod}</span>
+                    <span className="badge bg-light text-dark border">{paymentLabel(s.paymentMethod)}</span>
                   </td>
                   <td>
                     <span

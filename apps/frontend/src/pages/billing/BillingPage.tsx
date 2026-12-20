@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { loadCategories, loadProducts } from '../../services/productService';
+import { loadStockMap } from '../../services/purchaseService';
 import {
+  calculateBill,
   completeSaleTransaction,
   generateSalesInvoiceNumber,
   loadCustomers,
@@ -9,7 +12,11 @@ import {
   saveCustomers,
   saveHeldBills,
 } from '../../services/billingService';
-import { CartItem, Customer, HeldBill, SalesInvoice } from '../../types/billing';
+import { CartItem, Customer, HeldBill, PosPaymentMethod, SalesInvoice, WALK_IN_ID } from '../../types/billing';
+import {
+  setActiveCheckoutActive,
+  useFeatureConfig,
+} from '../../services/featureConfigService';
 import { PosBillingTab } from './PosBillingTab';
 import { HeldBillsTab } from './HeldBillsTab';
 import { SalesHistoryTab } from './SalesHistoryTab';
@@ -23,35 +30,79 @@ interface BillingPageProps {
   initialTab?: BillingTabKey;
 }
 
-function readStockMap(): Record<string, number> {
-  try {
-    const raw = localStorage.getItem('yaazhi_inventory_stock_v1');
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
+const CART_KEY = 'yaazhi_pos_cart_v1';
 
 export const BillingPage: React.FC<BillingPageProps> = ({ initialTab = 'pos' }) => {
   const [activeTab, setActiveTab] = useState<BillingTabKey>(initialTab);
+  const config = useFeatureConfig();
   const [products, setProducts] = useState(() => loadProducts());
   const [categories] = useState(() => loadCategories());
-  const [stockMap, setStockMap] = useState<Record<string, number>>(() => readStockMap());
+  const [stockMap, setStockMap] = useState(loadStockMap);
   const [customers, setCustomers] = useState<Customer[]>(() => loadCustomers());
   const [sales, setSales] = useState<SalesInvoice[]>(() => loadSales());
   const [heldBills, setHeldBills] = useState<HeldBill[]>(() => loadHeldBills());
 
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>('CUST-WALKIN');
+  // The active checkout survives navigation (sessionStorage) so leaving the page
+  // never silently discards an unresolved cart, and Settings can block disabling POS.
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const raw = sessionStorage.getItem(CART_KEY);
+      const parsed = raw ? (JSON.parse(raw) as CartItem[]) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>(WALK_IN_ID);
+  const customerOptions = [
+    { id: WALK_IN_ID, name: 'Walk-in Customer', mobile: '-' },
+    ...customers.filter((c) => c.id.toLowerCase() !== WALK_IN_ID),
+  ];
   const [billDiscount, setBillDiscount] = useState<number>(0);
+  const [discountType, setDiscountType] = useState<'fixed' | 'percent'>('fixed');
 
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  // Single mounted POS only. Keep a completed or uncertain attempt locked.
+  const checkoutLocked = useRef(true);
   const [activeInvoice, setActiveInvoice] = useState<SalesInvoice | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'danger'; text: string } | null>(null);
 
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    const refreshStock = () => setStockMap(loadStockMap());
+    window.addEventListener('focus', refreshStock);
+    window.addEventListener('storage', refreshStock);
+    return () => {
+      window.removeEventListener('focus', refreshStock);
+      window.removeEventListener('storage', refreshStock);
+    };
+  }, []);
+
+  useEffect(() => {
+    setActiveCheckoutActive(cart.length > 0);
+  }, [cart]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
+    } catch {
+      // Storage unavailable — the cart stays in memory for this mount only.
+    }
+  }, [cart]);
+
+  useEffect(() => {
+    if (config.posBillingEnabled) return;
+    if (activeTab === 'held') {
+      setActiveTab(cart.length > 0 ? 'pos' : 'history');
+    } else if (activeTab === 'pos' && cart.length === 0) {
+      setActiveTab('history');
+    }
+  }, [config.posBillingEnabled, activeTab, cart.length]);
 
   const showToast = (type: 'success' | 'danger', text: string) => {
     setToast({ type, text });
@@ -60,24 +111,13 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialTab = 'pos' }) 
 
   const refreshData = () => {
     setProducts(loadProducts());
-    setStockMap(readStockMap());
+    setStockMap(loadStockMap());
     setSales(loadSales());
     setHeldBills(loadHeldBills());
   };
 
-  // Totals for PaymentModal
-  const subtotal = cart.reduce((s, i) => s + i.sellingPrice * i.quantity, 0);
-  const itemDiscountTotal = cart.reduce((s, i) => s + i.discount, 0);
-  const afterItemDiscount = Math.max(0, subtotal - itemDiscountTotal);
-  const billDiscountAmount = Math.min(afterItemDiscount, Math.max(0, billDiscount));
-  const gstAmount = cart.reduce((s, i) => s + i.taxAmount, 0);
-  const exclusiveGst = cart
-    .filter((i) => i.taxType === 'Exclusive')
-    .reduce((s, i) => s + i.taxAmount, 0);
-  const rawGrandTotal = Math.max(0, afterItemDiscount - billDiscountAmount + exclusiveGst);
-  const grandTotal = Math.round(rawGrandTotal);
-  const roundOff = grandTotal - rawGrandTotal;
-  const totalDiscount = itemDiscountTotal + billDiscountAmount;
+  const totals = calculateBill(cart, billDiscount, discountType);
+  const { gstAmount, grandTotal } = totals;
 
   const handleAddCustomer = (newCust: Customer) => {
     const updated = [...customers, newCust];
@@ -88,7 +128,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialTab = 'pos' }) 
   };
 
   const handleHoldBill = (reason?: string) => {
-    if (cart.length === 0) return;
+    if (!cart.length || !totals.valid || showPaymentModal) return;
     const cust = customers.find((c) => c.id === selectedCustomerId);
     const held: HeldBill = {
       id: `HOLD-${Date.now().toString().slice(-5)}`,
@@ -98,6 +138,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialTab = 'pos' }) 
       customerName: cust ? cust.name : 'Walk-in Customer',
       items: cart,
       billDiscount,
+      discountType,
       reason,
     };
     const updated = [held, ...heldBills];
@@ -105,14 +146,18 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialTab = 'pos' }) 
     saveHeldBills(updated);
     setCart([]);
     setBillDiscount(0);
-    setSelectedCustomerId('CUST-WALKIN');
+    setDiscountType('fixed');
+    setSelectedCustomerId(WALK_IN_ID);
     showToast('success', `Bill ${held.holdNumber} placed on hold (stock unchanged).`);
   };
 
   const handleResumeBill = (bill: HeldBill) => {
+    setStockMap(loadStockMap());
     setCart(bill.items);
-    setSelectedCustomerId(bill.customerId || 'CUST-WALKIN');
-    setBillDiscount(bill.billDiscount || 0);
+    setSelectedCustomerId(!bill.customerId || bill.customerId.toLowerCase() === WALK_IN_ID
+      ? WALK_IN_ID : bill.customerId);
+    setBillDiscount(bill.billDiscount ?? 0);
+    setDiscountType(bill.discountType ?? 'fixed');
     const remaining = heldBills.filter((b) => b.id !== bill.id);
     setHeldBills(remaining);
     saveHeldBills(remaining);
@@ -127,31 +172,40 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialTab = 'pos' }) 
     showToast('success', `Deleted held bill ${id}.`);
   };
 
+  const openPayment = () => {
+    if (showPaymentModal || uncertain || !totals.valid || grandTotal <= 0 || !cart.length) return;
+    checkoutLocked.current = false;
+    setShowPaymentModal(true);
+  };
+
   const handleConfirmPayment = (payment: {
-    paymentMethod: string;
+    paymentMethod: PosPaymentMethod;
     amountReceived: number;
     changeAmount: number;
     reference?: string;
   }) => {
+    if (checkoutLocked.current || !showPaymentModal || !totals.valid || grandTotal <= 0 || !cart.length) return;
+    checkoutLocked.current = true;
+    flushSync(() => setProcessing(true));
     const cust = customers.find((c) => c.id === selectedCustomerId);
     const invoice: SalesInvoice = {
       id: `INV-${Date.now()}`,
       invoiceNumber: generateSalesInvoiceNumber(sales),
       dateTime: new Date().toISOString(),
       cashierName: 'Cashier 1',
-      customerId: cust?.id || 'CUST-WALKIN',
+      customerId: cust?.id || WALK_IN_ID,
       customerName: cust?.name || 'Walk-in Customer',
       customerMobile: cust?.mobile,
       items: cart,
-      totalItems: cart.length,
-      totalQuantity: cart.reduce((s, i) => s + i.quantity, 0),
-      subtotal,
-      itemDiscount: itemDiscountTotal,
-      billDiscount: billDiscountAmount,
+      totalItems: totals.totalItems,
+      totalQuantity: totals.totalQuantity,
+      subtotal: totals.subtotal,
+      itemDiscount: totals.itemDiscount,
+      billDiscount: totals.billDiscount,
       gstAmount,
       cgst: gstAmount / 2,
       sgst: gstAmount / 2,
-      roundOff,
+      roundOff: totals.roundOff,
       grandTotal,
       paymentMethod: payment.paymentMethod,
       amountReceived: payment.amountReceived,
@@ -160,26 +214,53 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialTab = 'pos' }) 
       status: 'Completed',
     };
 
-    const result = completeSaleTransaction(invoice);
-    if (!result.success) {
-      showToast('danger', result.message || 'Failed to complete sale.');
+    try {
+      const result = completeSaleTransaction(invoice);
+      if (!result.success) {
+        // Known rejection before any stock or invoice write.
+        checkoutLocked.current = false;
+        setStockMap(loadStockMap());
+        showToast('danger', result.message || 'Failed to complete sale.');
+        return;
+      }
+    } catch {
+      // Separate localStorage writes can partially succeed. Never automatically retry.
+      setUncertain(true);
+      setShowPaymentModal(false);
+      setStockMap(loadStockMap());
       return;
+    } finally {
+      setProcessing(false);
     }
 
     setShowPaymentModal(false);
     setCart([]);
     setBillDiscount(0);
-    setSelectedCustomerId('CUST-WALKIN');
+    setDiscountType('fixed');
+    setSelectedCustomerId(WALK_IN_ID);
     refreshData();
     setActiveInvoice(invoice);
     showToast('success', `Invoice ${invoice.invoiceNumber} completed & stock updated.`);
   };
 
+  const checkoutBlocked = !config.posBillingEnabled && cart.length > 0;
+  const posVisible = config.posBillingEnabled || cart.length > 0;
+
   const tabs: { key: BillingTabKey; label: string; icon: string }[] = [
-    { key: 'pos', label: 'POS Billing', icon: 'bi-upc-scan' },
-    { key: 'held', label: `Held Bills (${heldBills.length})`, icon: 'bi-pause-circle' },
-    { key: 'history', label: 'Sales History', icon: 'bi-receipt' },
-    { key: 'summary', label: 'Sales Summary', icon: 'bi-bar-chart-line' },
+    ...(posVisible
+      ? [{ key: 'pos' as BillingTabKey, label: 'POS Billing', icon: 'bi-upc-scan' }]
+      : []),
+    ...(config.posBillingEnabled
+      ? [
+          {
+            key: 'held' as BillingTabKey,
+            label: `Held Bills (${heldBills.length})`,
+            icon: 'bi-pause-circle',
+          },
+        ]
+      : []),
+    { key: 'history' as BillingTabKey, label: 'Sales History', icon: 'bi-receipt' },
+    { key: 'summary' as BillingTabKey, label: 'Sales Summary', icon: 'bi-bar-chart-line' },
   ];
 
   const activeIndex = tabs.findIndex((t) => t.key === activeTab);
@@ -224,21 +305,39 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialTab = 'pos' }) 
         </div>
       </div>
 
-      {activeTab === 'pos' && (
+      {uncertain && (
+        <div role="alert" className="alert alert-danger">
+          Checkout may be partially saved. Do not retry. Reconcile stock, movements and invoices before continuing.
+        </div>
+      )}
+      {checkoutBlocked && (
+        <div role="alert" className="alert alert-warning">
+          <i className="bi bi-exclamation-triangle-fill me-2" />
+          POS billing has been disabled in Settings. This active checkout is preserved — hold (F4)
+          or clear (F8) the cart to resolve it. New sales are blocked until it is resolved.
+        </div>
+      )}
+      {activeTab === 'pos' && !uncertain && (
         <PosBillingTab
           products={products}
           categories={categories}
           stockMap={stockMap}
-          customers={customers}
+          customers={customerOptions}
           cart={cart}
           setCart={setCart}
           selectedCustomerId={selectedCustomerId}
           setSelectedCustomerId={setSelectedCustomerId}
           billDiscount={billDiscount}
+          discountType={discountType}
+          setDiscountType={setDiscountType}
+          totals={totals}
+          paymentOpen={showPaymentModal}
           setBillDiscount={setBillDiscount}
           onAddCustomer={handleAddCustomer}
           onHoldBill={handleHoldBill}
-          onProceedPayment={() => setShowPaymentModal(true)}
+          onProceedPayment={openPayment}
+          barcodeRequired={config.barcodeRequired}
+          checkoutBlocked={checkoutBlocked}
         />
       )}
 
@@ -259,11 +358,16 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialTab = 'pos' }) 
       )}
 
       <PaymentModal
+        processing={processing}
         show={showPaymentModal}
         grandTotal={grandTotal}
-        discountTotal={totalDiscount}
+        discountTotal={totals.itemDiscount + totals.billDiscount}
         gstAmount={gstAmount}
-        onClose={() => setShowPaymentModal(false)}
+        onClose={() => {
+          if (processing) return;
+          checkoutLocked.current = true;
+          setShowPaymentModal(false);
+        }}
         onConfirm={handleConfirmPayment}
       />
 

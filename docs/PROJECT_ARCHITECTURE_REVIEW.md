@@ -3352,3 +3352,14 @@ This approach addresses Yaazhi's immediate supermarket operations while avoiding
 **Phase 00A is complete and approved (architecture version 1.0).** The permanent engineering documentation set now exists in this repository. Application implementation, Prisma schema changes, migrations and infrastructure provisioning remain unauthorized until the project owner explicitly approves Phase 00B.
 
 The next recommended action is to review [`DEVELOPMENT_PROGRESS.md`](DEVELOPMENT_PROGRESS.md) and approve **Phase 00B — Critical prototype stabilization** per [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md). Implementation of Phase 01 begins only after Phase 00B passes its approval gate and the pending business policies assigned to Phase 01 are resolved.
+
+## Phase 00B Part C Amendment — Optional POS Billing & Barcode Configuration (approved requirement, implemented 18 December 2026)
+
+This amendment records an approved requirement delivered in Phase 00B Part C. It introduces **no change** to topology, stack, migration scope or financial/inventory invariants:
+
+- **POS Billing is an optional store feature, default OFF**, centrally configurable. When disabled the system hides POS surfaces, blocks direct route access and blocks creation of new POS sales/returns/exchanges, while read-only invoice history, held bills, stock, payments and all non-POS workflows remain available. Manual stock-out is never a sales invoice.
+- **Product barcodes are optional by default.** A barcode-required policy may be enabled per store; POS then flags and blocks products without a non-empty barcode. Barcodes are never invented, blank barcodes never duplicate-error, and product, purchase and inventory workflows never require a barcode. Stock movements reference Product IDs, never barcodes; `Product` ↔ `ProductBarcode` is 0..*.
+- **Active checkout protection:** the POS cart is preserved across navigation and reload and must be completed, held or explicitly cleared before POS can be disabled — data is never silently discarded.
+- **Backend enforcement pending:** before production, store feature configuration must become an authorized, audited, synchronized backend setting (`StoreSettings`, defaults off). The prototype uses a centralized localStorage feature config (`yaazhi_feature_config_v1`) with both flags defaulting to false.
+
+Recorded as ADR-018 in [`DECISION_LOG.md`](DECISION_LOG.md); rules in [`BUSINESS_RULES.md`](BUSINESS_RULES.md) §13; future endpoint in [`API_CONTRACTS.md`](API_CONTRACTS.md).

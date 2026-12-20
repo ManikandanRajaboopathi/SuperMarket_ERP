@@ -3,20 +3,8 @@ import { loadCustomers, saveCustomers } from './billingService';
 
 const CUSTOMER_PAYMENTS_KEY = 'yaazhi_customer_payments_v1';
 
-const DEFAULT_PAYMENTS: CustomerPaymentRecord[] = [
-  {
-    id: 'CPAY-1001',
-    customerId: 'cust-1',
-    customerName: 'Karthik Raja',
-    paymentDate: new Date().toISOString().slice(0, 10),
-    invoiceNumber: 'INV-2026-0001',
-    paymentMethod: 'UPI',
-    amount: 645,
-    transactionReference: 'UPI-849201948',
-    notes: 'Full bill settlement',
-  },
-];
-
+// Profile defaults are display-only. Customer credit fields are hidden in 00B and
+// no credit policy is assumed (no seeded limit or opening balance).
 export function loadCustomerProfiles(): CustomerProfile[] {
   const base = loadCustomers();
   return base.map((c) => ({
@@ -26,7 +14,7 @@ export function loadCustomerProfiles(): CustomerProfile[] {
     city: (c as CustomerProfile).city || 'Chennai',
     state: (c as CustomerProfile).state || 'Tamil Nadu',
     openingBalance: (c as CustomerProfile).openingBalance ?? 0,
-    creditLimit: (c as CustomerProfile).creditLimit ?? 5000,
+    creditLimit: (c as CustomerProfile).creditLimit ?? 0,
     createdAt: (c as CustomerProfile).createdAt || new Date().toISOString(),
     loyaltyPoints: (c as CustomerProfile).loyaltyPoints ?? 0,
   }));
@@ -36,16 +24,13 @@ export function saveCustomerProfiles(profiles: CustomerProfile[]): void {
   saveCustomers(profiles);
 }
 
+// Read-pure: absent key stays absent, empty stays empty; stored history is preserved.
 export function loadCustomerPayments(): CustomerPaymentRecord[] {
   try {
     const raw = localStorage.getItem(CUSTOMER_PAYMENTS_KEY);
-    if (!raw) {
-      localStorage.setItem(CUSTOMER_PAYMENTS_KEY, JSON.stringify(DEFAULT_PAYMENTS));
-      return DEFAULT_PAYMENTS;
-    }
-    return JSON.parse(raw) as CustomerPaymentRecord[];
+    return raw ? (JSON.parse(raw) as CustomerPaymentRecord[]) : [];
   } catch {
-    return DEFAULT_PAYMENTS;
+    return [];
   }
 }
 

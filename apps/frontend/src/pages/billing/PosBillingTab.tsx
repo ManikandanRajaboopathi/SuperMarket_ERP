@@ -4,6 +4,7 @@ import parcelImg from '../../assets/images/parcel.png';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { Product, ProductCategory } from '../../types/product';
 import { CartItem, Customer } from '../../types/billing';
+import { calculateBill, validSaleQuantity } from '../../services/billingService';
 
 interface PosBillingTabProps {
   products: Product[];
@@ -18,16 +19,13 @@ interface PosBillingTabProps {
   setBillDiscount: (val: number) => void;
   onAddCustomer: (c: Customer) => void;
   onHoldBill: (reason: string) => void;
-  onProceedPayment: (totals: {
-    subtotal: number;
-    itemDiscount: number;
-    billDiscountAmt: number;
-    gstAmount: number;
-    roundOff: number;
-    grandTotal: number;
-    totalItems: number;
-    totalQuantity: number;
-  }) => void;
+  discountType: 'fixed' | 'percent';
+  setDiscountType: (type: 'fixed' | 'percent') => void;
+  totals: ReturnType<typeof calculateBill>;
+  paymentOpen: boolean;
+  onProceedPayment: () => void;
+  barcodeRequired: boolean;
+  checkoutBlocked?: boolean;
 }
 
 export function PosBillingTab({
@@ -40,10 +38,16 @@ export function PosBillingTab({
   selectedCustomerId,
   setSelectedCustomerId,
   billDiscount,
+  discountType,
+  setDiscountType,
+  totals,
+  paymentOpen,
   setBillDiscount,
   onAddCustomer,
   onHoldBill,
   onProceedPayment,
+  barcodeRequired,
+  checkoutBlocked = false,
 }: PosBillingTabProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const barcodeRef = useRef<HTMLInputElement>(null);
@@ -51,7 +55,6 @@ export function PosBillingTab({
   const [search, setSearch] = useState('');
   const [barcodeInput, setBarcodeInput] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [discountType, setDiscountType] = useState<'fixed' | 'percent'>('fixed');
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showCustomerModal, setShowCustomerModal] = useState(false);
@@ -81,11 +84,21 @@ export function PosBillingTab({
   };
 
   const addToCart = (prod: Product) => {
+    if (checkoutBlocked) {
+      showAlert('POS billing is disabled. Hold or clear the active checkout to continue.');
+      return;
+    }
+    if (barcodeRequired && !prod.barcode.trim()) {
+      showAlert(
+        `"${prod.name}" cannot be sold: a product barcode is required by store settings.`
+      );
+      return;
+    }
     const avail = stockMap[prod.id] || 0;
     const existing = cart.find((c) => c.productId === prod.id);
-    const nextQty = (existing?.quantity || 0) + 1;
+    const nextQty = Number(((existing?.quantity || 0) + 1).toFixed(3));
 
-    if (avail <= 0 || nextQty > avail) {
+    if (!Number.isFinite(avail) || !validSaleQuantity(nextQty, prod.unit) || nextQty > avail) {
       showAlert(`Insufficient stock for "${prod.name}" (Available: ${avail}).`);
       return;
     }
@@ -128,12 +141,17 @@ export function PosBillingTab({
   };
 
   const updateCartQty = (productId: string, nextQty: number) => {
-    if (nextQty <= 0) {
+    if (nextQty === 0) {
       setCart((prev) => prev.filter((c) => c.productId !== productId));
       return;
     }
     const avail = stockMap[productId] || 0;
-    if (nextQty > avail) {
+    const line = cart.find((item) => item.productId === productId);
+    if (!line || !validSaleQuantity(nextQty, line.unit)) {
+      showAlert('Invalid quantity for this unit.');
+      return;
+    }
+    if (!Number.isFinite(avail) || nextQty > avail) {
       showAlert(`Cannot exceed available stock (${avail}).`);
       return;
     }
@@ -159,21 +177,11 @@ export function PosBillingTab({
     });
   }, [products, search, categoryFilter]);
 
-  const subtotal = cart.reduce((s, c) => s + c.quantity * c.sellingPrice, 0);
-  const itemDiscount = cart.reduce((s, c) => s + c.discount, 0);
-  const gstAmount = cart.reduce((s, c) => s + c.taxAmount, 0);
-  const preBillDisc = cart.reduce((s, c) => s + c.itemTotal, 0);
-  const billDiscountAmt =
-    discountType === 'percent'
-      ? Number(((preBillDisc * billDiscount) / 100).toFixed(2))
-      : Math.min(preBillDisc, billDiscount);
-  const rawGrand = Math.max(0, preBillDisc - billDiscountAmt);
-  const grandTotal = Math.round(rawGrand);
-  const roundOff = Number((grandTotal - rawGrand).toFixed(2));
-  const totalItems = cart.length;
-  const totalQuantity = Number(cart.reduce((s, c) => s + c.quantity, 0).toFixed(2));
+  const { subtotal, gstAmount, roundOff, grandTotal, totalItems, totalQuantity } = totals;
+  const canPay = cart.length > 0 && totals.valid && grandTotal > 0;
 
   useEffect(() => {
+    if (paymentOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         e.preventDefault();
@@ -183,16 +191,7 @@ export function PosBillingTab({
         onHoldBill('Counter Hold');
       } else if (e.key === 'F6' && cart.length > 0) {
         e.preventDefault();
-        onProceedPayment({
-          subtotal,
-          itemDiscount,
-          billDiscountAmt,
-          gstAmount,
-          roundOff,
-          grandTotal,
-          totalItems,
-          totalQuantity,
-        });
+        if (canPay && !checkoutBlocked) onProceedPayment();
       } else if (e.key === 'F8' && cart.length > 0) {
         e.preventDefault();
         setShowClearConfirm(true);
@@ -203,7 +202,7 @@ export function PosBillingTab({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [cart, subtotal, itemDiscount, billDiscountAmt, gstAmount, roundOff, grandTotal]);
+  }, [cart, canPay, paymentOpen, checkoutBlocked, onHoldBill, onProceedPayment]);
 
   return (
     <div>
@@ -305,18 +304,29 @@ export function PosBillingTab({
                                 borderRadius: 5,
                               }}
                             />
-                            <span
-                              className={`badge ${
-                                avail > p.minStockLevel
-                                  ? 'text-bg-success'
-                                  : avail > 0
-                                    ? 'text-bg-warning'
-                                    : 'text-bg-danger'
-                              }`}
-                              style={{ borderRadius: 2, fontSize: '0.68rem' }}
-                            >
-                              Stock: {avail}
-                            </span>
+                            <div className="d-flex gap-1 flex-wrap justify-content-end">
+                              {barcodeRequired && !p.barcode.trim() && (
+                                <span
+                                  className="badge text-bg-warning"
+                                  style={{ borderRadius: 2, fontSize: '0.68rem' }}
+                                  title="Product barcode required by store settings before this item can be sold"
+                                >
+                                  Barcode required
+                                </span>
+                              )}
+                              <span
+                                className={`badge ${
+                                  avail > p.minStockLevel
+                                    ? 'text-bg-success'
+                                    : avail > 0
+                                      ? 'text-bg-warning'
+                                      : 'text-bg-danger'
+                                }`}
+                                style={{ borderRadius: 2, fontSize: '0.68rem' }}
+                              >
+                                Stock: {avail}
+                              </span>
+                            </div>
                           </div>
                           <div className="fw-semibold small text-dark text-truncate" title={p.name}>
                             {p.name}
@@ -332,7 +342,9 @@ export function PosBillingTab({
                           <button
                             type="button"
                             className="btn btn-sm btn-primary bis-ai-btn py-0 px-2"
-                            disabled={avail <= 0}
+                            disabled={
+                              avail <= 0 || checkoutBlocked || (barcodeRequired && !p.barcode.trim())
+                            }
                             onClick={() => addToCart(p)}
                           >
                             + Add
@@ -406,25 +418,25 @@ export function PosBillingTab({
                               <button
                                 type="button"
                                 className="btn btn-sm bis-table-action-btn p-1"
-                                onClick={() => updateCartQty(c.productId, c.quantity - step)}
+                                onClick={() => updateCartQty(c.productId, Math.max(0, Number((c.quantity - step).toFixed(3))))}
                               >
                                 <Minus size={12} />
                               </button>
                               <input
                                 type="number"
-                                step={step}
-                                min={0.1}
+                                step={step === 1 ? 1 : 0.001}
+                                min={step === 1 ? 1 : 0.001}
                                 className="form-control form-control-sm text-center px-1"
                                 style={{ width: 46 }}
                                 value={c.quantity}
                                 onChange={(e) =>
-                                  updateCartQty(c.productId, Number(e.target.value) || 0)
+                                  updateCartQty(c.productId, e.target.valueAsNumber)
                                 }
                               />
                               <button
                                 type="button"
                                 className="btn btn-sm bis-table-action-btn p-1"
-                                onClick={() => updateCartQty(c.productId, c.quantity + step)}
+                                onClick={() => updateCartQty(c.productId, Number((c.quantity + step).toFixed(3)))}
                               >
                                 <Plus size={12} />
                               </button>
@@ -463,7 +475,7 @@ export function PosBillingTab({
                     type="button"
                     className="btn btn-sm bis-table-action-btn py-0 px-2"
                     onClick={() =>
-                      setDiscountType((prev) => (prev === 'fixed' ? 'percent' : 'fixed'))
+                      setDiscountType(discountType === 'fixed' ? 'percent' : 'fixed')
                     }
                   >
                     {discountType === 'fixed' ? '₹' : '%'}
@@ -473,11 +485,18 @@ export function PosBillingTab({
                     min={0}
                     className="form-control form-control-sm text-end"
                     style={{ width: 70 }}
-                    value={billDiscount}
-                    onChange={(e) => setBillDiscount(Math.max(0, Number(e.target.value) || 0))}
+                    step="any"
+                    value={Number.isFinite(billDiscount) ? billDiscount : ''}
+                    aria-invalid={!totals.valid}
+                    onChange={(e) => setBillDiscount(e.target.valueAsNumber)}
                   />
                 </div>
               </div>
+              {!totals.valid && (
+                <div className="text-danger" role="alert">
+                  {discountType === 'percent' ? 'Enter a percentage from 0 to 100.' : 'Enter a discount from zero to the bill amount.'}
+                </div>
+              )}
               <div className="d-flex justify-content-between mb-1">
                 <span className="text-secondary">GST Amount</span>
                 <span>₹{gstAmount.toFixed(2)}</span>
@@ -497,7 +516,7 @@ export function PosBillingTab({
               <button
                 type="button"
                 className="btn btn-sm bis-ai-btn-outline flex-grow-1"
-                disabled={cart.length === 0}
+                disabled={!cart.length || !totals.valid}
                 onClick={() => onHoldBill('Counter Hold')}
               >
                 Hold (F4)
@@ -514,19 +533,8 @@ export function PosBillingTab({
             <button
               type="button"
               className="btn btn-primary bis-ai-btn w-100 fw-bold"
-              disabled={cart.length === 0}
-              onClick={() =>
-                onProceedPayment({
-                  subtotal,
-                  itemDiscount,
-                  billDiscountAmt,
-                  gstAmount,
-                  roundOff,
-                  grandTotal,
-                  totalItems,
-                  totalQuantity,
-                })
-              }
+              disabled={!canPay || checkoutBlocked}
+              onClick={onProceedPayment}
             >
               Proceed to Payment (F6)
             </button>
@@ -565,6 +573,7 @@ export function PosBillingTab({
                   onClick={() => {
                     setCart([]);
                     setBillDiscount(0);
+                    setDiscountType('fixed');
                     setShowClearConfirm(false);
                   }}
                 >

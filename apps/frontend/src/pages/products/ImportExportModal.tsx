@@ -51,6 +51,15 @@ export function ImportExportModal({
     if (existingProducts.some((p) => p.sku.toLowerCase() === row.sku.trim().toLowerCase())) {
       return 'Duplicate SKU';
     }
+    const trimmedBarcode = row.barcode.trim();
+    if (
+      trimmedBarcode &&
+      existingProducts.some(
+        (p) => p.barcode.trim() && p.barcode.trim().toLowerCase() === trimmedBarcode.toLowerCase()
+      )
+    ) {
+      return 'Duplicate Barcode';
+    }
     if (!row.sellingPrice || row.sellingPrice <= 0) return 'Invalid Price';
     return undefined;
   };

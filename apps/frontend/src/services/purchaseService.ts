@@ -13,55 +13,14 @@ const PAYMENTS_KEY = 'yaazhi_supplier_payments_v1';
 const STOCK_KEY = 'yaazhi_stock_v1';
 const STOCK_TX_KEY = 'yaazhi_stock_tx_v1';
 
-const DEFAULT_SUPPLIERS: Supplier[] = [
-  {
-    id: 'sup-1',
-    code: 'SUP-001',
-    name: 'Sri Murugan Agro Foods',
-    contactPerson: 'Karthik Rajan',
-    mobile: '9876543210',
-    email: 'sales@muruganagro.in',
-    gstin: '33AABCU9603R1ZM',
-    city: 'Coimbatore',
-    state: 'Tamil Nadu',
-    pincode: '641001',
-    openingBalance: 0,
-    outstandingAmount: 12500,
-    totalPurchase: 68500,
-    paymentTerms: 'Net 15 Days',
-    active: true,
-    createdAt: '2026-12-01T09:00:00Z',
-  },
-  {
-    id: 'sup-2',
-    code: 'SUP-002',
-    name: 'Kaveri Dairy & Beverages',
-    contactPerson: 'Senthil Kumar',
-    mobile: '9842211009',
-    email: 'orders@kaveridairy.in',
-    gstin: '33AAACK8812L1Z4',
-    city: 'Erode',
-    state: 'Tamil Nadu',
-    pincode: '638001',
-    openingBalance: 0,
-    outstandingAmount: 0,
-    totalPurchase: 34200,
-    paymentTerms: 'Immediate / UPI',
-    active: true,
-    createdAt: '2026-12-02T09:00:00Z',
-  },
-];
-
+// Read-pure: an absent supplier key stays absent and never seeds demo suppliers.
+// Supplier payables and payments keep their existing logic; stored records are untouched.
 export function loadSuppliers(): Supplier[] {
   try {
     const raw = localStorage.getItem(SUPPLIERS_KEY);
-    if (!raw) {
-      localStorage.setItem(SUPPLIERS_KEY, JSON.stringify(DEFAULT_SUPPLIERS));
-      return DEFAULT_SUPPLIERS;
-    }
-    return JSON.parse(raw) as Supplier[];
+    return raw ? (JSON.parse(raw) as Supplier[]) : [];
   } catch {
-    return DEFAULT_SUPPLIERS;
+    return [];
   }
 }
 

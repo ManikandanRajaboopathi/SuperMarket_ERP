@@ -134,6 +134,11 @@ export function StockHistoryValuationTab({
               { value: '', label: 'All Transaction Types' },
               { value: 'PURCHASE_IN', label: 'Purchase In' },
               { value: 'PURCHASE_RETURN_OUT', label: 'Purchase Return Out' },
+              { value: 'SALE_OUT', label: 'Sale Out' },
+              { value: 'SALE_RETURN_IN', label: 'Sale Return In' },
+              { value: 'SALE_RETURN_DAMAGED', label: 'Sale Return (Not Resalable)' },
+              { value: 'ADJUSTMENT_IN', label: 'Adjustment In' },
+              { value: 'ADJUSTMENT_OUT', label: 'Adjustment Out' },
             ]}
           />
         </div>

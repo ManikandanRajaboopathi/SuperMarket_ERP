@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { CustomerProfile } from '../../types/customer';
-import { SalesInvoice } from '../../types/billing';
+import { SalesInvoice, WALK_IN_ID } from '../../types/billing';
 import { CustomSelect } from '../../components/common/CustomSelect';
 
 interface CustomerListTabProps {
@@ -116,7 +116,6 @@ export const CustomerListTab: React.FC<CustomerListTabProps> = ({
               <th>City</th>
               <th className="text-center">Bills</th>
               <th className="text-end">Total Spent</th>
-              <th className="text-end">Outstanding</th>
               <th>Status</th>
               <th className="text-end">Actions</th>
             </tr>
@@ -133,9 +132,6 @@ export const CustomerListTab: React.FC<CustomerListTabProps> = ({
                 <td className="text-center">{c.totalPurchases}</td>
                 <td className="text-end fw-semibold" style={{ color: '#055c35' }}>
                   ₹{c.totalAmount.toFixed(2)}
-                </td>
-                <td className="text-end text-danger">
-                  ₹{(c.openingBalance || 0).toFixed(2)}
                 </td>
                 <td>
                   <span
@@ -165,7 +161,7 @@ export const CustomerListTab: React.FC<CustomerListTabProps> = ({
                     >
                       <i className="bi bi-pencil" />
                     </button>
-                    {c.id !== 'cust-walkin' && (
+                    {c.id.toLowerCase() !== WALK_IN_ID && (
                       <button
                         type="button"
                         className="bis-table-action-btn bis-table-action-btn-danger"

@@ -1,24 +1,24 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { PosPaymentMethod } from '../../types/billing';
+import { PosPaymentMethod, SINGLE_METHODS } from '../../types/billing';
 
 interface PaymentModalProps {
   show: boolean;
+  processing: boolean;
   grandTotal: number;
   discountTotal: number;
   gstAmount: number;
   onClose: () => void;
   onConfirm: (data: {
-    paymentMethod: string;
+    paymentMethod: PosPaymentMethod;
     amountReceived: number;
     changeAmount: number;
     reference?: string;
   }) => void;
 }
 
-const METHODS: PosPaymentMethod[] = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
-
 export function PaymentModal({
   show,
+  processing,
   grandTotal,
   discountTotal,
   gstAmount,
@@ -26,7 +26,7 @@ export function PaymentModal({
   onConfirm,
 }: PaymentModalProps) {
   const [mode, setMode] = useState<'single' | 'split'>('single');
-  const [method, setMethod] = useState<PosPaymentMethod>('Cash');
+  const [method, setMethod] = useState<typeof SINGLE_METHODS[number]>('Cash');
   const [received, setReceived] = useState(String(grandTotal));
   const [cashSplit, setCashSplit] = useState('0');
   const [upiSplit, setUpiSplit] = useState('0');
@@ -51,11 +51,12 @@ export function PaymentModal({
       : (Number(cashSplit) || 0) + (Number(upiSplit) || 0);
 
   const changeAmount = Math.max(0, Number((totalReceived - grandTotal).toFixed(2)));
-  const isValid = totalReceived >= grandTotal && grandTotal > 0;
+  const isValid = Number.isFinite(totalReceived) && totalReceived >= grandTotal && grandTotal > 0
+    && (mode !== 'split' || (Number(cashSplit) >= 0 && Number(upiSplit) >= 0));
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!isValid) return;
+    if (!isValid || processing) return;
     onConfirm({
       paymentMethod: mode === 'split' ? 'Cash + UPI' : method,
       amountReceived: totalReceived,
@@ -118,7 +119,7 @@ export function PaymentModal({
               {mode === 'single' ? (
                 <>
                   <div className="row g-2 mb-3">
-                    {METHODS.map((m) => (
+                    {SINGLE_METHODS.map((m) => (
                       <div key={m} className="col-6">
                         <button
                           type="button"
@@ -199,7 +200,7 @@ export function PaymentModal({
               <button
                 type="submit"
                 className="btn btn-sm btn-primary bis-ai-btn"
-                disabled={!isValid}
+                disabled={!isValid || processing}
               >
                 <i className="bi bi-check-circle me-1" />
                 Confirm &amp; Generate Bill

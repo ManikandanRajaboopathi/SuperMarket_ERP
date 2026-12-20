@@ -8,6 +8,7 @@ interface ProductFormModalProps {
   show: boolean;
   editingProduct: Product | null;
   categories: ProductCategory[];
+  products: Product[];
   onClose: () => void;
   onSave: (product: Omit<Product, 'id' | 'createdAt'>, addAnother: boolean) => void;
 }
@@ -19,6 +20,7 @@ export function ProductFormModal({
   show,
   editingProduct,
   categories,
+  products,
   onClose,
   onSave,
 }: ProductFormModalProps) {
@@ -120,6 +122,16 @@ export function ProductFormModal({
     if (!categoryId) nextErrors.categoryId = 'Please select a category.';
     if (!sellingPrice || Number(sellingPrice) <= 0) {
       nextErrors.sellingPrice = 'Enter a valid selling price.';
+    }
+    const trimmedBarcode = barcode.trim();
+    if (trimmedBarcode) {
+      const duplicate = products.some(
+        (p) =>
+          p.id !== editingProduct?.id &&
+          p.barcode.trim() &&
+          p.barcode.trim().toLowerCase() === trimmedBarcode.toLowerCase()
+      );
+      if (duplicate) nextErrors.barcode = 'Barcode already assigned to another product.';
     }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -368,7 +380,7 @@ export function ProductFormModal({
                       <input
                         ref={barcodeInputRef}
                         type="text"
-                        className="form-control font-monospace"
+                        className={`form-control font-monospace ${errors.barcode ? 'is-invalid' : ''}`}
                         placeholder="Scan or enter barcode number"
                         value={barcode}
                         onChange={(e) => setBarcode(e.target.value)}
@@ -389,6 +401,8 @@ export function ProductFormModal({
                         Generate
                       </button>
                     </div>
+                    {errors.barcode && <div className="invalid-feedback d-block">{errors.barcode}</div>}
+                    <div className="form-text mt-0">Optional — leave blank if the product has no barcode.</div>
                     <button
                       type="button"
                       className="btn btn-sm btn-outline-dark"

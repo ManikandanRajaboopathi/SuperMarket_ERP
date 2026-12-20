@@ -9,6 +9,7 @@ import {
   saveCategories,
   saveProducts,
 } from '../../services/productService';
+import { useFeatureConfig } from '../../services/featureConfigService';
 import { Product, ProductCategory } from '../../types/product';
 import { BarcodeManagementTab } from './BarcodeManagementTab';
 import { CategoryManagementTab } from './CategoryManagementTab';
@@ -21,6 +22,7 @@ type ActiveTab = 'list' | 'barcodes' | 'categories';
 export function ProductsPage() {
   const [products, setProducts] = useState<Product[]>(() => loadProducts());
   const [categories, setCategories] = useState<ProductCategory[]>(() => loadCategories());
+  const config = useFeatureConfig();
   const [activeTab, setActiveTab] = useState<ActiveTab>('list');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const tabRefs = useRef<Record<ActiveTab, HTMLButtonElement | null>>({
@@ -150,6 +152,13 @@ export function ProductsPage() {
         <div className="alert alert-success alert-dismissible fade show py-2 small" role="alert">
           <i className="bi bi-check-circle-fill me-2" />
           {notice}
+        </div>
+      )}
+      {config.barcodeRequired && noBarcodeCount > 0 && (
+        <div className="alert alert-warning py-2 small" role="alert">
+          <i className="bi bi-exclamation-triangle-fill me-2" />
+          Barcode required: {noBarcodeCount} product{noBarcodeCount === 1 ? '' : 's'} without a
+          barcode cannot be sold in POS until a barcode is assigned.
         </div>
       )}
 
@@ -670,6 +679,7 @@ export function ProductsPage() {
         show={showFormModal}
         editingProduct={editingProduct}
         categories={categories}
+        products={products}
         onClose={() => {
           setShowFormModal(false);
           setEditingProduct(null);

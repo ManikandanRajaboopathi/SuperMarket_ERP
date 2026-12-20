@@ -2,12 +2,10 @@ import React, { useState } from 'react';
 import { loadSales } from '../../services/billingService';
 import { loadSalesReturns } from '../../services/salesReturnService';
 import {
-  loadCustomerPayments,
   loadCustomerProfiles,
-  saveCustomerPayments,
   saveCustomerProfiles,
 } from '../../services/customerService';
-import { CustomerPaymentRecord, CustomerProfile } from '../../types/customer';
+import { CustomerProfile } from '../../types/customer';
 import { CustomerDashboardTab } from './CustomerDashboardTab';
 import { CustomerListTab } from './CustomerListTab';
 import { CustomerReportsTab } from './CustomerReportsTab';
@@ -20,7 +18,6 @@ type CustomerTabKey = 'dashboard' | 'list' | 'reports';
 export const CustomersPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<CustomerTabKey>('dashboard');
   const [customers, setCustomers] = useState<CustomerProfile[]>(() => loadCustomerProfiles());
-  const [payments, setPayments] = useState<CustomerPaymentRecord[]>(() => loadCustomerPayments());
   const [sales] = useState(() => loadSales());
   const [returns] = useState(() => loadSalesReturns());
 
@@ -58,35 +55,14 @@ export const CustomersPage: React.FC = () => {
     notify(`Customer "${cust.name}" marked ${nextStatus}.`);
   };
 
-  const handleRecordPayment = (payment: CustomerPaymentRecord) => {
-    const updatedPayments = [payment, ...payments];
-    setPayments(updatedPayments);
-    saveCustomerPayments(updatedPayments);
-
-    const updatedCustomers = customers.map((c) =>
-      c.id === payment.customerId
-        ? { ...c, openingBalance: Math.max(0, (c.openingBalance || 0) - payment.amount) }
-        : c,
-    );
-    setCustomers(updatedCustomers);
-    saveCustomerProfiles(updatedCustomers);
-    if (profileCustomer?.id === payment.customerId) {
-      setProfileCustomer(
-        updatedCustomers.find((c) => c.id === payment.customerId) || null,
-      );
-    }
-    notify(`Payment of ₹${payment.amount.toFixed(2)} recorded.`);
-  };
-
   const handleExportCsv = () => {
-    const headers = ['ID', 'Name', 'Mobile', 'Email', 'City', 'Outstanding', 'Status'];
+    const headers = ['ID', 'Name', 'Mobile', 'Email', 'City', 'Status'];
     const rows = customers.map((c) => [
       c.id,
       `"${c.name}"`,
       c.mobile,
       c.email || '',
       c.city || '',
-      (c.openingBalance || 0).toFixed(2),
       c.status || 'Active',
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -124,7 +100,7 @@ export const CustomersPage: React.FC = () => {
             Customer Management
           </h4>
           <small className="text-muted">
-            Manage store customers, purchase history, outstanding balances & POS integration
+            Manage store customers, purchase history & POS integration
           </small>
         </div>
 
@@ -151,7 +127,6 @@ export const CustomersPage: React.FC = () => {
         <CustomerDashboardTab
           customers={customers}
           sales={sales}
-          payments={payments}
           onAddCustomer={() => {
             setEditingCustomer(null);
             setShowForm(true);
@@ -195,9 +170,7 @@ export const CustomersPage: React.FC = () => {
         customer={profileCustomer}
         sales={sales}
         returns={returns}
-        payments={payments}
         onClose={() => setProfileCustomer(null)}
-        onRecordPayment={handleRecordPayment}
       />
 
       <CustomerImportModal

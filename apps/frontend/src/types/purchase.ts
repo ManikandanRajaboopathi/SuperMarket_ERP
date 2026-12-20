@@ -102,7 +102,8 @@ export interface StockTransaction {
   id: string;
   productId: string;
   productName: string;
-  type: 'PURCHASE_IN' | 'PURCHASE_RETURN_OUT';
+  type: 'PURCHASE_IN' | 'PURCHASE_RETURN_OUT' | 'SALE_OUT' | 'SALE_RETURN_IN'
+    | 'SALE_RETURN_DAMAGED' | 'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT';
   quantityChange: number;
   referenceNumber: string;
   date: string;

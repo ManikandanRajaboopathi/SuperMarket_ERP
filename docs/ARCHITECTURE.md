@@ -68,6 +68,7 @@ Single-store MVP: exactly one active branch in production. All operational table
 | reports | Local sales, inventory, purchase, loyalty reports | Read-only over committed data |
 | sync | Outbox writer, stream worker, checkpoints | Atomic outbox; ordered gaps; idempotent upload |
 | audit | AuditLog for sensitive actions | Auth, RBAC, reversal, refund, sync recovery |
+| settings | Store-level feature toggles (POS billing, barcode policy) — prototype: frontend `featureConfigService`; future: `StoreSettings` | Default off; changes authorized, audited, synced; feature availability ≠ user permission |
 
 ## 6. Key flows
 
@@ -116,6 +117,7 @@ Synchronization is never a substitute for a recoverable backup. Independent encr
 
 - Multi-branch admin, inter-branch transfers, cross-branch loyalty: will require migrations + explicit business policies. Foundation exists (UUID keys, `branchId` everywhere, centralized inventory interfaces) — **not zero-migration**.
 - Batch/expiry: `StockMovement` rows and inventory interfaces are designed so batch/expiry columns can be added; MVP tracks product-level quantity only.
+- POS Billing and Product Barcode are optional store features, **default off**, implemented as prototype-level frontend flags (`yaazhi_feature_config_v1` via `featureConfigService`, Settings page toggles; active checkout preserved in sessionStorage `yaazhi_pos_cart_v1`). Backend enforcement via authorized, audited, synced `StoreSettings` remains pending — see [`DECISION_LOG.md`](DECISION_LOG.md) ADR-018.
 - Deferred items are tracked in [`DECISION_LOG.md`](DECISION_LOG.md).
 
 ## 11. Explicitly prohibited

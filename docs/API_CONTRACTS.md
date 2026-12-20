@@ -64,6 +64,9 @@ Roles are DB rows; codes are stable identifiers.
 | GET/PUT | `/rbac/users/:id/roles` | assign roles |
 | GET | `/rbac/permissions` | permission catalog |
 
+### settings (future — not implemented; prototype `featureConfigService` today)
+| GET/PATCH | `/settings/features` | store feature toggles `posBillingEnabled`, `barcodeRequired` (both default `false`); permission `settings.manage`; audited; outbox-synced (cloud read-only mirror). Until this endpoint exists the prototype uses `featureConfigService` (`yaazhi_feature_config_v1`) — see ADR-018. |
+
 ### products (Phase 03)
 | GET/POST/PATCH | `/products`, `/products/:id` | CRUD; `isActive` deactivation |
 | GET/POST/DELETE | `/products/:id/barcodes` | multiple unique barcodes |

@@ -7,6 +7,7 @@ interface ReturnDashboardTabProps {
   onCreateReturn: () => void;
   onViewHistory: () => void;
   onViewReceipt: (record: SalesReturnRecord) => void;
+  canCreate?: boolean;
 }
 
 export const ReturnDashboardTab: React.FC<ReturnDashboardTabProps> = ({
@@ -14,6 +15,7 @@ export const ReturnDashboardTab: React.FC<ReturnDashboardTabProps> = ({
   onCreateReturn,
   onViewHistory,
   onViewReceipt,
+  canCreate = true,
 }) => {
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -132,12 +134,14 @@ export const ReturnDashboardTab: React.FC<ReturnDashboardTabProps> = ({
           Quick Actions
         </div>
         <div className="d-flex flex-wrap gap-2">
-          <ActionTriggerButton
-            label="Create New Return"
-            icon={<i className="bi bi-plus-circle" />}
-            variant="primary"
-            onTrigger={onCreateReturn}
-          />
+          {canCreate && (
+            <ActionTriggerButton
+              label="Create New Return"
+              icon={<i className="bi bi-plus-circle" />}
+              variant="primary"
+              onTrigger={onCreateReturn}
+            />
+          )}
           <ActionTriggerButton
             label="Return History"
             icon={<i className="bi bi-clock-history" />}

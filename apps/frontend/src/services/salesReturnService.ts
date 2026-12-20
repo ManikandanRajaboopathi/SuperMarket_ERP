@@ -9,60 +9,13 @@ import {
 
 const SALES_RETURNS_KEY = 'yaazhi_sales_returns_v1';
 
-const todayIso = new Date().toISOString();
-
-const DEFAULT_SALES_RETURNS: SalesReturnRecord[] = [
-  {
-    id: 'RET-DEMO-1',
-    returnNumber: 'RET-2026-0001',
-    returnDate: todayIso,
-    originalInvoiceId: 'INV-DEMO-1001',
-    originalInvoiceNumber: 'INV-2026-0001',
-    originalInvoiceDate: todayIso,
-    customerId: 'cust-1',
-    customerName: 'Karthik Raja',
-    customerMobile: '9876543210',
-    cashierName: 'Cashier 1',
-    items: [
-      {
-        productId: 'prod-oil-1l',
-        productName: 'Pure Sunflower Oil 1L',
-        sku: 'YSS-OIL-006',
-        barcode: '8901001000067',
-        unit: 'Litre',
-        originalQty: 2,
-        previouslyReturnedQty: 0,
-        returnQty: 1,
-        originalSellingPrice: 165,
-        originalDiscount: 5,
-        gstRate: 5,
-        taxType: 'Inclusive',
-        taxAdjustment: 7.62,
-        returnAmount: 160,
-        reason: 'Damaged Product',
-        condition: 'Damaged',
-        notes: 'Seal slightly leaking',
-      },
-    ],
-    totalReturnValue: 160,
-    refundAmount: 160,
-    refundMethod: 'Cash Refund',
-    refundStatus: 'Completed',
-    refundDate: todayIso.slice(0, 10),
-    refundNotes: 'Refunded in cash at counter 1',
-  },
-];
-
+// Read-pure: absent key stays absent and never seeds demo returns; stored history is preserved.
 export function loadSalesReturns(): SalesReturnRecord[] {
   try {
     const raw = localStorage.getItem(SALES_RETURNS_KEY);
-    if (!raw) {
-      localStorage.setItem(SALES_RETURNS_KEY, JSON.stringify(DEFAULT_SALES_RETURNS));
-      return DEFAULT_SALES_RETURNS;
-    }
-    return JSON.parse(raw) as SalesReturnRecord[];
+    return raw ? (JSON.parse(raw) as SalesReturnRecord[]) : [];
   } catch {
-    return DEFAULT_SALES_RETURNS;
+    return [];
   }
 }
 
@@ -117,7 +70,7 @@ export function confirmSalesReturnTransaction(
       date: record.returnDate,
       productId: item.productId,
       productName: item.productName,
-      type: (isResalable ? 'PURCHASE_IN' : 'PURCHASE_RETURN_OUT') as StockTransaction['type'],
+      type: isResalable ? 'SALE_RETURN_IN' : 'SALE_RETURN_DAMAGED',
       quantityChange: isResalable ? item.returnQty : 0,
       referenceNumber: record.returnNumber,
     });

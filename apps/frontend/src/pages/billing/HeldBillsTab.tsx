@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { HeldBill } from '../../types/billing';
+import { calculateBill } from '../../services/billingService';
 import { ActionTriggerButton } from '../../components/common/ActionTriggerButton';
 
 interface HeldBillsTabProps {
@@ -69,7 +70,7 @@ export const HeldBillsTab: React.FC<HeldBillsTabProps> = ({
             </thead>
             <tbody>
               {filtered.map((bill) => {
-                const estTotal = bill.items.reduce((s, i) => s + i.itemTotal, 0);
+                const estTotal = calculateBill(bill.items, bill.billDiscount ?? 0, bill.discountType).grandTotal;
                 return (
                   <tr key={bill.id}>
                     <td className="fw-semibold">{bill.id}</td>

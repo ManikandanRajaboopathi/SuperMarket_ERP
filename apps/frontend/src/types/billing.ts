@@ -1,4 +1,17 @@
-export type PosPaymentMethod = 'Cash' | 'UPI' | 'Card' | 'Bank Transfer';
+export const WALK_IN_ID = 'cust-walkin';
+
+export const SINGLE_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer'] as const;
+export const POS_METHODS = [...SINGLE_METHODS, 'Cash + UPI'] as const;
+export type PosPaymentMethod = typeof POS_METHODS[number];
+
+const legacyMethods = new Map<string, PosPaymentMethod>([
+  ['CASH', 'Cash'], ['CARD', 'Card'], ['BANK_TRANSFER', 'Bank Transfer'], ['SPLIT', 'Cash + UPI'],
+]);
+
+// Display/filter only. Do not migrate historical invoices on read.
+export function paymentLabel(method: string): string {
+  return legacyMethods.get(method) ?? method;
+}
 
 export interface Customer {
   id: string;
@@ -41,7 +54,7 @@ export interface SalesInvoice {
   sgst: number;
   roundOff: number;
   grandTotal: number;
-  paymentMethod: string;
+  paymentMethod: PosPaymentMethod | 'Store Credit' | 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'SPLIT';
   amountReceived: number;
   changeAmount: number;
   paymentReference?: string;
@@ -49,6 +62,7 @@ export interface SalesInvoice {
 }
 
 export interface HeldBill {
+  discountType?: 'fixed' | 'percent';
   id: string;
   holdNumber: string;
   heldAt: string;

@@ -40,8 +40,16 @@ export const ExchangeTab: React.FC<ExchangeTabProps> = ({
     : 0;
   const netDifference = newProductValue - returnValue;
 
+  // Refund and even-exchange settlement policy is pending Phase 09. Block instead of
+  // inventing a tender; only exchanges where the customer pays the difference proceed.
+  const settlementBlocked = Boolean(
+    selectedInvoice && returnItem && replacementProduct && netDifference <= 0,
+  );
+  const blockedNotice =
+    'Exchange settlement is not available yet: refunds and even exchanges need an approved refund policy (Phase 09). Only exchanges where the customer pays the difference can be completed.';
+
   const handleCompleteExchange = () => {
-    if (!selectedInvoice || !returnItem || !replacementProduct) return;
+    if (!selectedInvoice || !returnItem || !replacementProduct || settlementBlocked) return;
 
     const newInvNum = generateSalesInvoiceNumber(sales);
     const retRecord: SalesReturnRecord = {
@@ -76,8 +84,8 @@ export const ExchangeTab: React.FC<ExchangeTabProps> = ({
         },
       ],
       totalReturnValue: returnValue,
-      refundAmount: netDifference < 0 ? Math.abs(netDifference) : 0,
-      refundMethod: netDifference < 0 ? 'Cash Refund' : 'Store Credit',
+      refundAmount: 0,
+      refundMethod: 'Cash Refund',
       refundStatus: 'Completed',
       refundDate: new Date().toISOString().slice(0, 10),
       exchangeLinkedInvoiceNumber: newInvNum,
@@ -117,8 +125,8 @@ export const ExchangeTab: React.FC<ExchangeTabProps> = ({
       sgst: 0,
       roundOff: 0,
       grandTotal: newProductValue,
-      paymentMethod: netDifference > 0 ? 'Cash' : 'Store Credit',
-      amountReceived: netDifference > 0 ? netDifference : 0,
+      paymentMethod: 'Cash',
+      amountReceived: netDifference,
       changeAmount: 0,
       status: 'Completed',
     };
@@ -228,6 +236,12 @@ export const ExchangeTab: React.FC<ExchangeTabProps> = ({
               ? `Refund Due to Customer: ₹${Math.abs(netDifference).toFixed(2)}`
               : 'Even Exchange (₹0.00 difference)'}
           </div>
+          {settlementBlocked && (
+            <div className="alert alert-warning py-2 small mt-2 mb-0" role="alert">
+              <i className="bi bi-exclamation-triangle me-2" />
+              {blockedNotice}
+            </div>
+          )}
         </div>
         <ActionTriggerButton
           label="Complete Exchange"

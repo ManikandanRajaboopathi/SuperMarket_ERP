@@ -7,6 +7,13 @@ import './styles/variables.css';
 import './styles/custom.css';
 import './styles/responsive.css';
 import { App } from './App';
+import { installDemoData } from './services/demoDataService';
+
+// Explicit development-only opt-in; never exposed in production builds.
+if (import.meta.env.DEV) {
+  (window as unknown as { __yaazhiSeedDemo?: typeof installDemoData }).__yaazhiSeedDemo =
+    installDemoData;
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

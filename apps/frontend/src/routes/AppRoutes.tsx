@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../components/layout/AppLayout';
 import { LoginPage } from '../pages/auth/LoginPage';
@@ -9,6 +10,16 @@ import { CustomersPage } from '../pages/customers/CustomersPage';
 import { ProductsPage } from '../pages/products/ProductsPage';
 import { PurchasesPage } from '../pages/purchases/PurchasesPage';
 import { SuppliersPage } from '../pages/suppliers/SuppliersPage';
+import { SettingsPage } from '../pages/settings/SettingsPage';
+import { useFeatureConfig } from '../services/featureConfigService';
+
+function RequirePosBilling({ children }: { children: ReactElement }) {
+  const config = useFeatureConfig();
+  if (!config.posBillingEnabled) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
 
 function FoundationHomePage() {
   return (
@@ -42,7 +53,7 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<AppLayout />}>
         <Route path="/" element={<FoundationHomePage />} />
-        <Route path="billing" element={<BillingPage />} />
+        <Route path="billing" element={<RequirePosBilling><BillingPage /></RequirePosBilling>} />
         <Route path="sales" element={<SalesPage />} />
         <Route path="returns" element={<SalesReturnsPage />} />
         <Route path="customers" element={<CustomersPage />} />
@@ -50,6 +61,7 @@ export function AppRoutes() {
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/purchases" element={<PurchasesPage />} />
         <Route path="/suppliers" element={<SuppliersPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

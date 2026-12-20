@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { SalesInvoice } from '../../types/billing';
+import { paymentLabel, SalesInvoice } from '../../types/billing';
 
 interface SalesSummaryTabProps {
   sales: SalesInvoice[];
@@ -14,13 +14,13 @@ export const SalesSummaryTab: React.FC<SalesSummaryTabProps> = ({ sales, onViewI
     const totalSales = todaySales.reduce((sum, s) => sum + s.grandTotal, 0);
     const billCount = todaySales.length;
     const cashSales = todaySales
-      .filter((s) => s.paymentMethod === 'CASH')
+      .filter((s) => paymentLabel(s.paymentMethod) === 'Cash')
       .reduce((sum, s) => sum + s.grandTotal, 0);
     const upiSales = todaySales
       .filter((s) => s.paymentMethod === 'UPI')
       .reduce((sum, s) => sum + s.grandTotal, 0);
     const cardSales = todaySales
-      .filter((s) => s.paymentMethod === 'CARD')
+      .filter((s) => paymentLabel(s.paymentMethod) === 'Card')
       .reduce((sum, s) => sum + s.grandTotal, 0);
     const avgBill = billCount > 0 ? totalSales / billCount : 0;
 
@@ -147,7 +147,7 @@ export const SalesSummaryTab: React.FC<SalesSummaryTabProps> = ({ sales, onViewI
                       <tr key={s.id}>
                         <td className="fw-semibold">{s.invoiceNumber}</td>
                         <td>{s.customerName}</td>
-                        <td>{s.paymentMethod}</td>
+                        <td>{paymentLabel(s.paymentMethod)}</td>
                         <td className="text-end fw-semibold" style={{ color: '#055c35' }}>
                           ₹{s.grandTotal.toFixed(2)}
                         </td>

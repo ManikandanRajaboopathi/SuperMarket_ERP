@@ -1,12 +1,11 @@
 import React, { useMemo } from 'react';
-import { CustomerPaymentRecord, CustomerProfile } from '../../types/customer';
+import { CustomerProfile } from '../../types/customer';
 import { SalesInvoice } from '../../types/billing';
 import { ActionTriggerButton } from '../../components/common/ActionTriggerButton';
 
 interface CustomerDashboardTabProps {
   customers: CustomerProfile[];
   sales: SalesInvoice[];
-  payments: CustomerPaymentRecord[];
   onAddCustomer: () => void;
   onImportCustomers: () => void;
   onExportCustomers: () => void;
@@ -31,22 +30,20 @@ export const CustomerDashboardTab: React.FC<CustomerDashboardTabProps> = ({
     const newThisMonth = customers.filter(
       (c) => (c.createdAt || '').slice(0, 7) === monthPrefix,
     ).length;
-    const withOutstanding = customers.filter((c) => (c.openingBalance || 0) > 0).length;
-    return { total, active, newThisMonth, withOutstanding };
+    return { total, active, newThisMonth };
   }, [customers, monthPrefix]);
 
   const cards = [
     { label: 'Total Customers', value: String(stats.total), icon: 'bi-people-fill', featured: true },
     { label: 'Active Customers', value: String(stats.active), icon: 'bi-person-check-fill', featured: false },
     { label: 'New This Month', value: String(stats.newThisMonth), icon: 'bi-person-plus-fill', featured: false },
-    { label: 'With Outstanding', value: String(stats.withOutstanding), icon: 'bi-wallet2', featured: false },
   ];
 
   return (
     <div className="d-flex flex-column gap-3">
       <div className="row g-3">
         {cards.map((c) => (
-          <div key={c.label} className="col-6 col-md-3">
+          <div key={c.label} className="col-6 col-md-4">
             <div
               className="bis-card p-3 h-100"
               style={

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { loadProducts } from '../../services/productService';
 import { loadSales } from '../../services/billingService';
 import {
   confirmSalesReturnTransaction,
   loadSalesReturns,
 } from '../../services/salesReturnService';
+import { useFeatureConfig } from '../../services/featureConfigService';
 import { SalesReturnRecord } from '../../types/salesReturn';
 import { SalesInvoice } from '../../types/billing';
 import { ReturnDashboardTab } from './ReturnDashboardTab';
@@ -17,6 +18,7 @@ type ReturnTabKey = 'dashboard' | 'create' | 'history' | 'exchange';
 
 export const SalesReturnsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ReturnTabKey>('dashboard');
+  const config = useFeatureConfig();
   const [returns, setReturns] = useState<SalesReturnRecord[]>(() => loadSalesReturns());
   const [sales, setSales] = useState<SalesInvoice[]>(() => loadSales());
   const [products] = useState(() => loadProducts());
@@ -60,12 +62,21 @@ export const SalesReturnsPage: React.FC = () => {
     );
   };
 
-  const tabs: { key: ReturnTabKey; label: string; icon: string }[] = [
+  const allTabs: { key: ReturnTabKey; label: string; icon: string }[] = [
     { key: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
     { key: 'create', label: 'Create Return', icon: 'bi-plus-circle' },
     { key: 'history', label: 'Return History', icon: 'bi-clock-history' },
     { key: 'exchange', label: 'Exchange', icon: 'bi-arrow-left-right' },
   ];
+  const tabs = config.posBillingEnabled
+    ? allTabs
+    : allTabs.filter((t) => t.key !== 'create' && t.key !== 'exchange');
+
+  useEffect(() => {
+    if (!config.posBillingEnabled && (activeTab === 'create' || activeTab === 'exchange')) {
+      setActiveTab('dashboard');
+    }
+  }, [config.posBillingEnabled, activeTab]);
 
   const activeIndex = tabs.findIndex((t) => t.key === activeTab);
 
@@ -115,6 +126,7 @@ export const SalesReturnsPage: React.FC = () => {
           onCreateReturn={() => setActiveTab('create')}
           onViewHistory={() => setActiveTab('history')}
           onViewReceipt={(r) => setActiveReceipt(r)}
+          canCreate={config.posBillingEnabled}
         />
       )}
 

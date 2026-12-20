@@ -86,6 +86,13 @@ If documents disagree, the ADR status in `DECISION_LOG.md` wins for decisions; `
 - External AI detection, cloud APIs and electronic payment verification are optional integrations, never prerequisites for local billing.
 - Never mark a UPI/card/bank payment as externally verified during an outage; recording ≠ verification.
 
+## Optional POS features (Phase 00B Part C)
+
+- POS Billing and Product Barcode are optional prototype features, both **default off**, controlled by the centralized `featureConfigService` (`yaazhi_feature_config_v1` in localStorage; `SettingsPage` toggles; changes propagate without refresh; unrelated settings never overwritten).
+- Never enable either flag by default, never write the config key as a side effect of reading, and never treat a barcode as a required product field. Barcode-required mode flags and blocks non-compliant POS products — it never generates fictional barcodes.
+- The active POS checkout persists in sessionStorage (`yaazhi_pos_cart_v1`) so navigation never silently discards data; POS cannot be disabled while an active checkout exists.
+- Backend enforcement (authorized, audited, synced `StoreSettings`) arrives in a later phase — prototype restrictions only; see `docs/DECISION_LOG.md` ADR-018.
+
 ## Dynamic RBAC
 
 - Roles and permissions are database-driven (`User`, `Role`, `Permission`, `UserRole`, `RolePermission`, `Session`). No hardcoded business roles.
@@ -106,6 +113,7 @@ If documents disagree, the ADR status in `DECISION_LOG.md` wins for decisions; `
 - Transaction and concurrency behaviour is tested against real PostgreSQL, not mocks.
 - New test dependencies require approval before installation.
 - Record results honestly in `docs/DEVELOPMENT_PROGRESS.md` and `docs/TESTING_CHECKLIST.md`. Never mark unexecuted tests as passed.
+- Reuse the permanent prototype suites in [`tests/prototype/`](tests/prototype/) — `part-a.mjs`, `part-b.mjs`, `part-b-dev.mjs`, `part-c.mjs` plus `lib/` and `README.md` — instead of writing new temporary harnesses. They own their fixtures and run from the repository root against the built frontend (or, for `part-b-dev.mjs`, a Vite dev server). Never weaken an assertion to make a suite pass; report a real regression and request approval before changing application behaviour.
 
 ## Security
 
