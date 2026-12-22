@@ -75,7 +75,62 @@ Independent terminal offline billing · customer credit/receivables · batch & e
 **Decision:** POS Billing and Product Barcode are optional store features, both **default OFF** in the prototype, controlled by a centralized frontend feature config (`yaazhi_feature_config_v1` via `featureConfigService`; Settings page switches; changes propagate without refresh; unrelated settings never overwritten; feature availability independent of user permissions). Disabled POS hides nav/checkout and blocks new POS sales/returns/exchange creation while keeping read-only invoices, held bills, history, stock, payments, reports and all non-POS workflows; an active checkout persists in sessionStorage (`yaazhi_pos_cart_v1`) and POS cannot be disabled until the cart is completed, held or explicitly cleared — never silently discarded. Barcode-optional mode supports blank barcodes (no duplicate errors, CSV import accepts blanks, name/SKU lookup); barcode-required mode flags and blocks non-empty-barcode-missing products at POS without generating fictional barcodes or modifying products. Stock movements reference Product IDs, never barcodes; SKU stays a unique operational id, Product ID canonical; `Product` ↔ `ProductBarcode` 0..*.
 **Consequences:** prototype-level enforcement only — backend `StoreSettings` endpoints must be authorized, audited and outbox-synced before production (see API_CONTRACTS settings section); no Prisma schema or migration changes in 00B; product/purchase/inventory workflows remain barcode-independent; backend enforcement phase remains owner-gated.
 
+## ADR-019 — Phase 01 foundation corrections (D1–D5, R1) ✅ ACCEPTED (20 Dec 2026)
+Approved by the project owner together with conditional Phase 00B closure. These supersede the conflicting wording in `DATABASE_DESIGN.md`, `ARCHITECTURE.md`, `API_CONTRACTS.md` and `PROJECT_ARCHITECTURE_REVIEW.md`; those documents were reconciled to match.
+
+| Ref | Decision |
+|---|---|
+| **D1** | **`SequenceCounter`** is the canonical model name for financial document numbering; remaining `DocumentSequence` references are reconciled. Financial document numbering and synchronization event numbering stay **separate concepts** (outbox events do not consume `SequenceCounter`). |
+| **D2** | Outbox stream sequence identity is **`branchId + serverId + streamEpoch + sequenceNumber`**, enforced by relational constraints. Local and cloud checkpoints use the **same** stream identity convention. |
+| **D3** | `IdempotencyRecord` uses explicit fields **`branchId`, `operation`, `idempotencyKey`, `requestFingerprint`, `responseSnapshot`, `status`** with unique scope **`(branchId, operation, idempotencyKey)`**. Same key + same fingerprint replays the committed result; same key + different fingerprint ⇒ `409 IDEMPOTENCY_FINGERPRINT_MISMATCH`. Concurrency safety and atomic persistence of the business result are mandatory. |
+| **D4** | A minimal **`SyncCheckpoint`** model is included in the Phase 01 foundation schema for the isolated sync PoC. Full production synchronization remains a later phase. |
+| **D5** | Outbox sequence numbers come from a **transactional `LocalServer` stream counter**: the counter increment and the `OutboxEvent` insert happen in the **same business transaction**, so rollback reverts both. **Ordinary PostgreSQL sequences are not used** for gap-free transactional outbox numbering. |
+| **R1** | **Migration convention:** forward migrations only, disposable-database migration replay, and backup/restore verification. Prisma does **not** provide automatic down migrations. Prisma shadow databases are managed internally by the migration workflow and are never treated as the primary migration target. Migration SQL is reviewed before it is applied. **No `db push`** for approved application schema evolution. |
+
+**Additional approved corrections (same approval):**
+- Separate dedicated database roles for development, testing, cloud simulation and restore.
+- **No** destructive test override that permits development-database resets.
+- Test guards validate **both** the configured URLs and the **actual connected database identity**.
+- Local ERP and the cloud simulator run as **separate processes**.
+- Local and cloud Prisma schemas use **separate migration directories**.
+- The cloud simulator is **disabled by default** and restricted to development/test environments.
+- A minimal `StoreSettings` model belongs in the foundation schema: `posBillingEnabled` default `false`, `barcodeRequired` default `false`. Settings API, authorization, audit enforcement and frontend integration remain **later tasks** (ADR-018).
+- Swagger/OpenAPI foundation and HTTP security foundation (compatible Helmet configuration) are approved.
+- **Permanent backend test infrastructure precedes transaction implementation.**
+- Failed synchronization events are **never** silently skipped.
+- Cloud ingestion **rejects duplicate event identities with mismatched payload hashes**.
+- Checkpoints advance **only** across contiguous acknowledged sequences.
+- **Lost-acknowledgement recovery is mandatory.**
+- Local business operations must **never** depend on cloud availability.
+
+## ADR-020 — Approved future dependencies ✅ ACCEPTED (20 Dec 2026)
+Compatible versions of `jest`, `ts-jest`, `@types/jest`, `@nestjs/testing`, `supertest`, `@types/supertest`, `@nestjs/swagger` and `helmet` are approved. Compatibility with the existing NestJS 10, TypeScript 5.9 and Node.js 24 must be verified **before** installation — never install blindly-latest versions. Each package is installed only in its designated implementation batch. **No dependency installation was authorised for Phase 01A.** Redis, Kafka, additional database engines and unnecessary infrastructure are **not** approved.
+
+## ADR-021 — Phase 01 execution sequence ✅ ACCEPTED (20 Dec 2026)
+**01A** repository hygiene, environment & connectivity → **01B** NestJS core foundation, API standards, Swagger & baseline HTTP security → **01C** Prisma foundation models & incremental migrations (separate schema + migration review gate) → **01D** permanent backend testing infrastructure → **01E** transaction primitives, idempotency, outbox, audit & safe foundation seed → **01F** isolated local→cloud sync PoC → **01G** backup & isolated restore verification → **01H** final regression, documentation & acceptance.
+**Supersedes** the earlier 01A–01H grouping in the Phase 01 implementation plan (testing harness moved to 01D, transactions to 01E).
+
+## ADR-022 — Phase 00B conditional acceptance & deferred infrastructure ✅ ACCEPTED (20 Dec 2026)
+- Phase 00B **implementation complete**; permanent regression suites **123/123** (19 Dec 2026) previously executed and passed.
+- **Owner conditional acceptance: APPROVED.** Phase 01 is authorised to begin.
+- Outstanding **manual QA is carried forward** into integration testing and UAT (see `TESTING_CHECKLIST.md` §2.0) — no unexecuted manual test is marked passed.
+- The `showToast` auto-hide timer defect (`SalesReturnsPage`, `PurchasesPage`) is preserved as **non-blocking technical debt**.
+- **Deferred infrastructure decisions:** client hardware, terminal count and daily billing volume are **unconfirmed**. They do not block Phase 01A and must be confirmed before production sizing and deployment. No values may be invented for them.
+
 ---
+
+## ADR-023 — Cloud infrastructure providers: Neon + Render ✅ ACCEPTED (21 Dec 2026)
+**Decision:** the selected cloud infrastructure is **Neon** (serverless PostgreSQL, AWS Singapore) for the cloud synchronization and read-only reporting database, and **Render** as the planned backend host. Endpoint identifiers and credentials live only in the owner's root `.env` (`CLOUD_DATABASE_URL`, optional `CLOUD_DIRECT_DATABASE_URL`) and are never committed.
+
+**Constraints (unchanged, restated as binding):**
+- Local PostgreSQL remains the **authoritative operational database**. `DATABASE_URL` and `SHADOW_DATABASE_URL` must always point at local PostgreSQL — **never** at Neon.
+- Neon is reserved for cloud sync + reporting; it is never authoritative for billing, stock, loyalty or auth.
+- Local operations, including checkout, stay independent of internet availability.
+- `ENABLE_CLOUD_SIM` stays `false`; no cloud synchronization is implemented yet.
+- Local and cloud Prisma schemas and migration histories stay **separate** (`prisma/migrations/` vs a future cloud migration directory).
+- An **optional** `CLOUD_DIRECT_DATABASE_URL` (direct/unpooled Neon endpoint) is reserved for future Prisma cloud migrations; Prisma migrate must not run through the pooler.
+
+**Consequences:** cloud database provisioning is owner-managed in Neon, so no local `yaazhi_cloud_dev` role/database is required for the cloud side (see `DATABASE_DESIGN.md` §8 note); no cloud credentials are needed to start local development.
 
 ## Change history
 
@@ -83,3 +138,5 @@ Independent terminal offline billing · customer credit/receivables · batch & e
 |---|---|
 | 18 Dec 2026 | ADR-001…017 created with architecture v1.0 approval (Phase 00A). |
 | 18 Dec 2026 | ADR-018 added — Phase 00B Part C, optional POS billing & product barcode feature flags. |
+| 20 Dec 2026 | ADR-019…022 added — Phase 01 foundation corrections (D1–D5, R1), approved future dependencies, Phase 01 sequence, Phase 00B conditional acceptance & deferred infrastructure. |
+| 21 Dec 2026 | ADR-023 added — Neon (AWS Singapore) selected as the cloud database, Render as the planned backend host. |

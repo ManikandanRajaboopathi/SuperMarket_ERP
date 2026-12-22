@@ -28,19 +28,27 @@ Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`BUSINESS_RULES.md`](BUSINES
 ## 2. Migration strategy (approved)
 
 1. **Incremental only** — Phase 01 foundation models, then each phase its own migration(s) with FK dependencies declared in order.
-2. **Migration review gate** — schema changes only inside an approved phase, reviewed before `migrate dev`.
-3. **No `db push`** against shared/production DBs; no destructive migration without approval.
-4. **Safe seeds** — development-only, clearly separated from production data.
-5. **Future features need migrations** — batch/expiry columns, multi-branch tables etc. will require explicit migrations; foundation is designed to allow them without replacing the inventory ledger (not "zero migration").
+2. **Migration review gate** — schema changes only inside an approved phase, reviewed before `migrate dev`. Migration **SQL is read and reviewed before it is applied** (ADR-019 R1).
+3. **Forward migrations only (R1)** — Prisma provides **no automatic down migrations**. Rollback is achieved by forward repair, disposable-database migration **replay** and **backup/restore verification**. Do not assume `migrate down` exists.
+4. **Shadow database** — Prisma manages `SHADOW_DATABASE_URL` internally for `migrate dev`. It is **never** the primary migration target and is never migrated by hand.
+5. **No `db push`** against any application schema; no destructive migration without approval.
+6. **Separate migration directories** for the local ERP schema (`prisma/migrations/`) and the cloud-simulator schema (`prisma/cloud/migrations/`) (ADR-019).
+7. **Safe seeds** — development-only, clearly separated from production data.
+8. **Future features need migrations** — batch/expiry columns, multi-branch tables etc. will require explicit migrations; foundation is designed to allow them without replacing the inventory ledger (not "zero migration").
 
 ## 3. Model groups by phase
 
 ### Phase 01 — Foundation
+Terminology: the canonical financial-document sequence model is **`SequenceCounter`** (ADR-019 D1). Historical `DocumentSequence` references mean the same model and are reconciled. Outbox event numbering is a **separate** concept and never consumes `SequenceCounter`.
+
 - `Branch` — id, code, name, address, gstin?, timezone (default `Asia/Kolkata`), isActive. MVP seeds one active branch.
+- `LocalServer` — id, code/label, isActive, `streamEpoch` (current stream generation), `nextSequence BIGINT` (transactional outbox counter, ADR-019 D5). Single active server in the single-store MVP; source of the `serverId` component of the stream identity.
+- `StoreSettings` — branchId (PK/FK), `posBillingEnabled BOOLEAN NOT NULL DEFAULT false`, `barcodeRequired BOOLEAN NOT NULL DEFAULT false`, updatedBy?, updatedAt. **Minimal persistence only** (ADR-019); settings API, authorization, audit enforcement and frontend integration are later tasks (ADR-018).
 - `AuditLog` — id, branchId, actorUserId?, action, entityType, entityId?, metadata JSONB, ip?, createdAt.
-- `OutboxEvent` — id, branchId, streamType, entityId, eventType, payload JSONB, streamEpoch, sequenceNumber, status (`PENDING|SENT|FAILED`), attempts, lastError?, createdAt, sentAt?. **Unique** `(branchId, streamEpoch, sequenceNumber)`; append-only.
-- `IdempotencyRecord` — id, scope, operationKey, requestFingerprint (hash), responseSnapshot?, status, createdAt. **Unique** `(scope, operationKey)`; fingerprint mismatch ⇒ reject.
-- `SequenceCounter` — branchId, documentType, financialYear, lastValue. **PK/unique** `(branchId, documentType, financialYear)`; allocated inside the business transaction (never array length/timestamps).
+- `OutboxEvent` — id, branchId, **serverId** (FK → `LocalServer`), streamType, entityId, eventType, payload JSONB, streamEpoch, sequenceNumber BIGINT, status (`PENDING|SENT|FAILED`), attempts, lastError?, createdAt, sentAt?. **Unique** `(branchId, serverId, streamEpoch, sequenceNumber)` (ADR-019 D2); **append-only**. Sequence allocated by the `LocalServer` stream counter **inside the same transaction** as the business row (ADR-019 D5).
+- `IdempotencyRecord` — id, **branchId, operation, idempotencyKey, requestFingerprint, responseSnapshot?, status**, createdAt. **Unique** `(branchId, operation, idempotencyKey)` (ADR-019 D3). Same key + same fingerprint ⇒ replay the committed result; same key + different fingerprint ⇒ reject with `IDEMPOTENCY_FINGERPRINT_MISMATCH`.
+- `SequenceCounter` — branchId, documentType, financialYear, lastValue. **PK/unique** `(branchId, documentType, financialYear)`; allocated inside the business transaction (never array length or timestamps).
+- `SyncCheckpoint` — branchId + streamType + streamEpoch → lastAckedSequence, updatedAt. **Minimal foundation instance** for the Phase 01 isolated sync PoC (ADR-019 D4); advances only across contiguous acknowledged sequences and never skips gaps. Full production synchronization remains a later phase.
 
 ### Phase 02 — Auth & RBAC
 - `User` — id, branchId?, username (unique), passwordHash, displayName, email?, phone?, isActive, mustChangePassword?, createdAt/updatedAt.
@@ -87,8 +95,8 @@ Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`BUSINESS_RULES.md`](BUSINES
 - `Refund` — id, returnId, tender, amount, verificationStatus?, createdAt; refund total ≤ eligible return value.
 
 ### Phase 11 — Sync
-- `SyncCheckpoint` — branchId + streamType (+ streamEpoch) → lastAckedSequence, updatedAt. Advances only after durable ack; never skips gaps.
-- (Cloud side, out of local schema scope: event store + read-only projections.)
+- `SyncCheckpoint` — **defined in the Phase 01 foundation** (minimal instance, ADR-019 D4); Phase 11 adds the production worker and monitoring around it. Key: branchId + streamType + streamEpoch → lastAckedSequence, updatedAt. Same stream identity convention as the outbox (`branchId + serverId + streamEpoch + sequenceNumber`, ADR-019 D2). Advances only after durable ack; never skips gaps; only across **contiguous** acknowledged sequences.
+- (Cloud side, out of local schema scope: event store with `RegisteredServer`, `ProcessedEvent` — duplicate event identity with a **mismatched payload hash is rejected** — and read-only projections + `CloudSyncCheckpoint`, ADR-019.)
 
 ## 4. ERD (grouped)
 
@@ -148,7 +156,9 @@ erDiagram
 5. Non-negative `LoyaltyAccount.pointsBalance`.
 6. Append-only: `StockMovement`, `LoyaltyTransaction`, `OutboxEvent`, `AuditLog` (no UPDATE/DELETE of history in app role; enforced by code review + tests).
 7. Posted financial documents immutable — corrections are new reversal/replacement rows.
-8. `IdempotencyRecord` unique `(scope, operationKey)` with stored request fingerprint.
+8. `IdempotencyRecord` unique `(branchId, operation, idempotencyKey)` with stored `requestFingerprint` (ADR-019 D3).
+9. `OutboxEvent` unique `(branchId, serverId, streamEpoch, sequenceNumber)`; `sequenceNumber` allocated transactionally from `LocalServer.nextSequence` (ADR-019 D2/D5) — no Postgres sequence, no gaps after rollback.
+10. Test/cloud/restore roles cannot connect to or modify `yaazhi_dev` / `yaazhi_shadow` (ADR-019, provisioning in §8).
 
 ## 6. Indexing (starting point)
 
@@ -156,7 +166,74 @@ erDiagram
 
 ## 7. Deferred schema work (explicit, not zero-migration)
 
-- **Store settings (`StoreSettings`):** store-level feature toggles (`posBillingEnabled`, `barcodeRequired`, both default `false`) — prototype today via frontend `featureConfigService` (`yaazhi_feature_config_v1`); future table (key/value per branch, `updatedBy`, `updatedAt`) must be authorized, audited and outbox-synced before production — phase assignment pending (see ADR-018).
+- **Store settings (`StoreSettings`):** store-level feature toggles (`posBillingEnabled`, `barcodeRequired`, both **default `false`**) now belong in the **Phase 01 foundation schema** as minimal persistence (ADR-019). The prototype frontend flag (`yaazhi_feature_config_v1` via `featureConfigService`) remains authoritative until the settings API, authorization, audit enforcement and frontend integration are implemented — all later tasks (ADR-018, ADR-019).
 - **Batch/expiry:** add `StockBatch`, batch columns on `StockMovement`/`StockBalance` — future migration + policy.
 - **Multi-branch:** inter-branch transfer documents, branch admin tables — future migration + policy.
 - **Statutory invoice extras:** columns confirmed once GST policy is approved (Phase 03/08 gates) — no invented fields beyond the approved foundation list.
+
+## 8. Owner-run database provisioning (Phase 01D / 01F / 01G)
+
+🟡 **Approved procedure (ADR-019).** These statements are prepared for the project owner and are **executed manually only, immediately before the batch that needs them**. Nothing in this repository runs them automatically. Passwords are configured **interactively** (`\password`) — never written into a script, file, chat or commit.
+
+> **ADR-023 (21 Dec 2026):** the cloud database is **Neon** (AWS Singapore), provisioned and owned by the project owner in the Neon console — no local SQL is required for the cloud side, and Neon credentials live only in the owner's root `.env` (`CLOUD_DATABASE_URL`, optional `CLOUD_DIRECT_DATABASE_URL`). Local PostgreSQL remains authoritative; `DATABASE_URL`/`SHADOW_DATABASE_URL` must never point at Neon. The `yaazhi_cloud_user` / `yaazhi_cloud_dev` block below is therefore **optional** — only if the Phase 01F isolated PoC runs without internet (confirm at the 01F gate). `yaazhi_test` (01D) and `yaazhi_restore_test` (01G) are still required locally.
+
+Run as the PostgreSQL superuser, interactively:
+
+```bash
+/usr/lib/postgresql/18/bin/psql -h 127.0.0.1 -U postgres -d postgres
+```
+
+Then, in order (each `\password` prompts locally — type the password, do not echo it):
+
+```sql
+-- Phase 01D — disposable integration-test database
+CREATE ROLE yaazhi_test_user LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+CREATE DATABASE yaazhi_test OWNER yaazhi_test_user;
+\password yaazhi_test_user
+REVOKE ALL ON DATABASE yaazhi_test FROM PUBLIC;
+GRANT ALL ON DATABASE yaazhi_test TO yaazhi_test_user;
+
+-- Phase 01F — OPTIONAL local cloud-simulator database.
+-- ADR-023 (21 Dec 2026): the production cloud side is Neon (AWS Singapore), which the
+-- owner provisions directly. This local block is only needed if the Phase 01F isolated
+-- PoC is run without internet; confirm at the 01F gate before executing it.
+CREATE ROLE yaazhi_cloud_user LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+CREATE DATABASE yaazhi_cloud_dev OWNER yaazhi_cloud_user;
+\password yaazhi_cloud_user
+REVOKE ALL ON DATABASE yaazhi_cloud_dev FROM PUBLIC;
+GRANT ALL ON DATABASE yaazhi_cloud_dev TO yaazhi_cloud_user;
+
+-- Phase 01G — restore-verification database
+CREATE ROLE yaazhi_restore_user LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+CREATE DATABASE yaazhi_restore_test OWNER yaazhi_restore_user;
+\password yaazhi_restore_user
+REVOKE ALL ON DATABASE yaazhi_restore_test FROM PUBLIC;
+GRANT ALL ON DATABASE yaazhi_restore_test TO yaazhi_restore_user;
+
+-- Cross-database lockdown for the already-provisioned development databases
+REVOKE ALL ON DATABASE yaazhi_dev FROM PUBLIC;
+REVOKE ALL ON DATABASE yaazhi_shadow FROM PUBLIC;
+```
+
+**Cross-database limitations (documented, not a defect):**
+
+- PostgreSQL has no cross-database privileges. A role can only act on a database it has been granted `CONNECT` on, so `yaazhi_test_user` / `yaazhi_cloud_user` / `yaazhi_restore_user` cannot reach `yaazhi_dev` or `yaazhi_shadow` **provided no `GRANT CONNECT` is ever issued for them on those databases**.
+- Roles are cluster-wide objects: never reuse these role names for another project, and never grant them on another project's database.
+- **Do not** change privileges on `academy_erp`, `academy_erp_test`, `focuscalendar` or any other unrelated database.
+- The development role `yaazhi_dev_user` keeps `LOGIN`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`. **Do not** grant it global `CREATEDB` for convenience.
+
+**Read-only verification after provisioning:**
+
+```sql
+SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolcanlogin
+  FROM pg_roles
+ WHERE rolname IN ('yaazhi_dev_user','yaazhi_test_user','yaazhi_cloud_user','yaazhi_restore_user')
+ ORDER BY rolname;
+
+SELECT datname, datacl FROM pg_database
+ WHERE datname IN ('yaazhi_dev','yaazhi_shadow','yaazhi_test','yaazhi_cloud_dev','yaazhi_restore_test')
+ ORDER BY datname;
+
+-- As each new role (must FAIL with "permission denied" / "does not exist"):
+--   /usr/lib/postgresql/18/bin/psql -h 127.0.0.1 -U yaazhi_test_user -d yaazhi_dev -c 'select 1'
+```

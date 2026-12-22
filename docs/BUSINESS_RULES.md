@@ -110,7 +110,7 @@ Customer credit/receivables · independent terminal offline billing · batch/exp
 | Purchase cost/GST/freight/advance/return valuation | 05 | Phase 05 gate |
 | Refund tender rules, unverified e-payment acceptance, damaged-return accounting | 09 | Phase 09 gate |
 | Session duration/refresh | 02 | Phase 02 gate |
-| Counter count/volume, server hardware/OS | 01 | Phase 01 gate |
+| Counter count/volume, server hardware/OS, client hardware, terminal count, daily billing volume | deferred (ADR-022) | before production sizing/deployment — **does not block Phase 01A** |
 | Cloud provider, sync scope/freshness | 11–12 | Phase 11/12 gate |
 | Backup retention/RPO/RTO | 14 | Phase 14 gate |
 
@@ -125,4 +125,4 @@ No pending policy may be silently assumed in code — see [`DECISION_LOG.md`](DE
 5. An active POS checkout is never silently discarded: the cart survives navigation and reload; POS cannot be disabled while an active checkout exists until it is completed, held or explicitly cleared.
 6. Feature availability is independent of user permissions; permissions still govern what users may do wherever permission-gated endpoints exist.
 7. Stock movements and operational records reference **Product IDs, never barcodes**. SKU is a unique operational identifier; Product ID is canonical; `Product` ↔ `ProductBarcode` is 0..*.
-8. Prototype enforcement (frontend `featureConfigService`, `yaazhi_feature_config_v1`) is temporary. Before production, backend `StoreSettings` must enforce these rules server-side: authorized changes, audit logging, sync to cloud, defaults off — see [`API_CONTRACTS.md`](API_CONTRACTS.md) settings section and ADR-018.
+8. Prototype enforcement (frontend `featureConfigService`, `yaazhi_feature_config_v1`) is temporary. A **minimal `StoreSettings` row** (both flags default `false`) is part of the Phase 01 foundation schema (ADR-019). Before production, backend `StoreSettings` must enforce these rules server-side: authorized changes, audit logging, sync to cloud, defaults off — see [`API_CONTRACTS.md`](API_CONTRACTS.md) settings section and ADR-018/ADR-019.

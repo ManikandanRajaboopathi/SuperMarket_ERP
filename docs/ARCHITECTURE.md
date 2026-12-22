@@ -41,14 +41,15 @@ Frontend: React + TypeScript + Vite + Bootstrap 5.3 SPA served from the same loc
 - 🟢 Local PostgreSQL is the authoritative operational database.
 - 🟡 Cloud receives one-way local→cloud synchronization; cloud is read-only reporting/monitoring — never authoritative for billing, stock, loyalty or auth.
 - 🟢 No cloud dependency at checkout: local billing, auth, inventory and loyalty work with zero internet.
+- 🟡 **Selected cloud infrastructure (ADR-023):** **Neon** PostgreSQL (AWS Singapore) hosts the cloud synchronization/reporting database; **Render** is the planned backend host. Neon is reached only by the sync worker and read-only reporting paths — never by checkout, and never as `DATABASE_URL`/`SHADOW_DATABASE_URL`. Local and cloud Prisma schemas keep separate migration histories.
 
 ## 4. Runtime environments
 
 | Environment | Purpose |
 |---|---|
-| Development | Local machine; safe seeds; isolated sync PoC (no paid cloud) |
+| Development | Local machine; safe seeds; isolated sync PoC |
 | Store (production) | Local store server + LAN counters; internet optional except for sync/reporting |
-| Cloud | Reporting DB + monitoring; receives sync only |
+| Cloud | **Neon** PostgreSQL (AWS Singapore) — reporting DB + monitoring; receives sync only. Planned backend host: **Render** (ADR-023) |
 
 Single-store MVP: exactly one active branch in production. All operational tables still carry `branchId` (UUID) for future multi-branch support.
 
@@ -68,7 +69,7 @@ Single-store MVP: exactly one active branch in production. All operational table
 | reports | Local sales, inventory, purchase, loyalty reports | Read-only over committed data |
 | sync | Outbox writer, stream worker, checkpoints | Atomic outbox; ordered gaps; idempotent upload |
 | audit | AuditLog for sensitive actions | Auth, RBAC, reversal, refund, sync recovery |
-| settings | Store-level feature toggles (POS billing, barcode policy) — prototype: frontend `featureConfigService`; future: `StoreSettings` | Default off; changes authorized, audited, synced; feature availability ≠ user permission |
+| settings | Store-level feature toggles (POS billing, barcode policy) — prototype: frontend `featureConfigService`; foundation: minimal `StoreSettings` persistence in Phase 01 (ADR-019); enforcement: authorized/audited/synced `StoreSettings` API (later) | Default off; changes authorized, audited, synced; feature availability ≠ user permission |
 
 ## 6. Key flows
 
@@ -117,7 +118,7 @@ Synchronization is never a substitute for a recoverable backup. Independent encr
 
 - Multi-branch admin, inter-branch transfers, cross-branch loyalty: will require migrations + explicit business policies. Foundation exists (UUID keys, `branchId` everywhere, centralized inventory interfaces) — **not zero-migration**.
 - Batch/expiry: `StockMovement` rows and inventory interfaces are designed so batch/expiry columns can be added; MVP tracks product-level quantity only.
-- POS Billing and Product Barcode are optional store features, **default off**, implemented as prototype-level frontend flags (`yaazhi_feature_config_v1` via `featureConfigService`, Settings page toggles; active checkout preserved in sessionStorage `yaazhi_pos_cart_v1`). Backend enforcement via authorized, audited, synced `StoreSettings` remains pending — see [`DECISION_LOG.md`](DECISION_LOG.md) ADR-018.
+- POS Billing and Product Barcode are optional store features, **default off**, implemented as prototype-level frontend flags (`yaazhi_feature_config_v1` via `featureConfigService`, Settings page toggles; active checkout preserved in sessionStorage `yaazhi_pos_cart_v1`). A **minimal `StoreSettings` row** (both flags default `false`) is part of the Phase 01 foundation schema (ADR-019); the settings **API, authorization, audit enforcement and frontend integration remain pending** — see [`DECISION_LOG.md`](DECISION_LOG.md) ADR-018 and ADR-019.
 - Deferred items are tracked in [`DECISION_LOG.md`](DECISION_LOG.md).
 
 ## 11. Explicitly prohibited

@@ -1,7 +1,7 @@
 # TESTING_CHECKLIST.md — Yaazhi Super Store ERP
 
 **Architecture version:** 1.0 · **Approved:** 18 December 2026 · **Branch:** `mani`
-**Status:** Phase 00B IMPLEMENTATION COMPLETE — QA PENDING. Parts A + B + C smoke results below; the permanent suites in [`tests/prototype/`](../tests/prototype/) were re-executed 19 Dec 2026 (**123/123**). Phase 01+ suites remain `NOT RUN`.
+**Status:** Phase 00B **IMPLEMENTATION COMPLETE — OWNER CONDITIONAL ACCEPTANCE APPROVED (20 Dec 2026)**; permanent suites in [`tests/prototype/`](../tests/prototype/) were executed 19 Dec 2026 (**123/123**). Outstanding **manual QA is carried forward into integration testing and UAT** — no unexecuted manual test is marked passed. Phase 01A is in progress: Prisma + Neon verified; **local/shadow connectivity BLOCKED** on `yaazhi_dev_user` password authentication.
 
 Companion: [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md) · [`BUSINESS_RULES.md`](BUSINESS_RULES.md) · [`DEVELOPMENT_PROGRESS.md`](DEVELOPMENT_PROGRESS.md)
 
@@ -13,7 +13,7 @@ Rules: testing starts Phase 01 and continues every phase — never first-test at
 
 | # | Item | Status |
 |---|---|---|
-| 1.1 | Unit test harness configured (framework choice approved before install) | NOT RUN |
+| 1.1 | Unit test harness configured (framework approved in ADR-020; install deferred to Phase 01D) | NOT RUN |
 | 1.2 | Integration harness against disposable real PostgreSQL | NOT RUN |
 | 1.3 | CI-like single command runs full suite | NOT RUN |
 | 1.4 | Safe dev seed factory (clearly non-production) | NOT RUN |
@@ -74,7 +74,49 @@ The temporary `/tmp/opencode` harnesses were replaced by repository-owned suites
 
 No assertion was weakened to make a suite pass. Where a check failed during reconstruction the cause was either a harness defect (fixed in `tests/prototype/lib/`) or an incorrect premise in the reconstructed check (corrected to the invariant the application actually guarantees) — both are recorded in `docs/DEVELOPMENT_PROGRESS.md` §5.
 
-**MANUAL QA REQUIRED:** physical barcode scanner input, receipt printing (80/58 mm), mixed GST inclusive/exclusive carts and tax rounding, fractional (measured) quantities, e-payment and split-tender checkout flows, purchase and return form workflows beyond the automated subset, sales summary reconciliation against history, full navigation, branding and responsive layouts. Phase 00B awaits owner QA and approval; see [progress](DEVELOPMENT_PROGRESS.md) for scope and limitations.
+**MANUAL QA — CARRIED FORWARD INTO INTEGRATION TESTING AND UAT** (Phase 00B conditional acceptance, 20 Dec 2026). All of the following remain **NOT RUN** and must not be reported as passed:
+
+- Physical barcode scanner input.
+- Receipt printing at 80 mm and 58 mm.
+- Mixed GST inclusive/exclusive carts and tax rounding.
+- Fractional (measured) quantities.
+- Electronic payment and split-tender checkout flows.
+- Purchase and return form workflows beyond the automated subset.
+- Sales-summary reconciliation against history.
+- Full responsive and branding review (navigation, layouts, branding).
+- Concurrent settings changes (multiple operators / multiple tabs changing feature flags).
+- Future backend `StoreSettings` enforcement (settings API, authorization, audit, sync — later phase).
+
+Automated coverage is limited to the permanent prototype suites above (123/123, 19 Dec 2026). Scope and limitations: see [progress](DEVELOPMENT_PROGRESS.md).
+
+**Non-blocking technical debt (preserved, ADR-022):** `showToast` in `SalesReturnsPage` and `PurchasesPage` does not cancel its previous 3 500 ms auto-hide timer, so two notices within that window can clear the second one early. Suites wait on the deterministic outcome instead of the toast.
+
+### Phase 01A — repository hygiene, environment & connectivity (20–21 Dec 2026)
+
+Non-destructive verification only. No schema, migration, database object, role, dependency or manifest was created or changed. No credential value was printed.
+
+**20 Dec 2026**
+
+- Conflict-marker scan of all tracked files · **PASS** (0 markers; only `.gitignore` and `README.md` had them, both resolved)
+- `.env` and nested `.env*` ignored by Git; `.env.example` / `.env.example.*` trackable · **PASS**
+- No secret values in tracked environment files · **PASS**
+- `git diff --check` · **PASS** (clean)
+- `build:shared` / `build:frontend` / `build:backend` · **PASS** (all exit 0; existing >500 kB chunk warning only)
+- `npx prisma version` · **PASS** (6.19.3 / binaryTarget `debian-openssl-1.1.x` / Node v24.21.0 / TS 5.9.3)
+
+**21 Dec 2026** (owner provisioned root `.env` + Neon)
+
+- `.env exists, mode **600**, Git-ignored; `.env.example` trackable; 9 keys, no duplicates, no whitespace/control characters in URLs · **PASS**
+- `DATABASE_URL` / `SHADOW_DATABASE_URL` policy check (sanitised) · **PASS** — both local `127.0.0.1:5432`, password present, **different databases** (`yaazhi_dev` vs `yaazhi_shadow`), neither a Neon host
+- `CLOUD_DATABASE_URL` inspection (sanitised) · **PASS** — Neon endpoint (AWS Singapore), db `neondb`, user `neondb_owner`, `sslmode=require`
+- `ENABLE_CLOUD_SIM=false`, `TZ=Asia/Kolkata` · **PASS**
+- `npx prisma validate` · **PASS** — exit 0, "Environment variables loaded from .env", schema valid
+- `npx prisma generate` · **PASS** — Client v6.19.3 in 110 ms (schema still has no models, so the client is empty)
+- **Neon** read-only checks via PG18 `psql` · **PASS** — `current_database()=neondb`, `current_user=neondb_owner`, **PostgreSQL 18.7**, `CONNECT=true`, `public.USAGE=true`, `public.CREATE=true`, `tables=0`
+- Local dev DB: `current_database()`, `current_user`, version, `CONNECT`, `public` `USAGE`/`CREATE`, `pg_roles` flags · **BLOCKED** — server listening and role exists, but `FATAL: password authentication failed for user "yaazhi_dev_user"` for the password stored in `.env`
+- Shadow DB connectivity + dev-vs-shadow identity comparison · **BLOCKED** — same authentication failure
+- Read-only `SELECT 1` **through Prisma** · **DEFERRED to Phase 01C** — the schema has no models to query. No temporary model was introduced.
+- Migration probe / `migrate dev` / `migrate reset` / `db push` / schema edits / role or database creation · **NOT PERFORMED** — explicitly out of scope for 01A
 
 ### Phase 02 — Auth & RBAC
 - Login success/failure; logout revokes session · NOT RUN
@@ -209,5 +251,8 @@ No assertion was weakened to make a suite pass. Where a check failed during reco
 | Phase 00B Part A smoke | 32 headless Chrome checks | 18 Dec 2026 |
 | Phase 00B Part B smoke | 42 preview checks + 8 dev-server checks; Part A re-run 32/32; builds + `git diff --check` clean | 18 Dec 2026 |
 | Phase 00B Part C verification | 49 headless Chrome checks (19 required verifications); Part A/B regression re-runs 52/52 + 42/42 + 8/8; builds + `git diff --check` clean | 18 Dec 2026 |
-| Phase 00B owner QA | manual QA list above — pending | — |
-| Phase 01+ suites | to be recorded per phase in DEVELOPMENT_PROGRESS.md | — |
+| Phase 00B owner QA | **Conditional acceptance APPROVED 20 Dec 2026** (ADR-022); full manual QA list above carried forward into integration testing & UAT — still NOT RUN | 20 Dec 2026 |
+| Phase 01A hygiene/environment/builds | conflict-marker scan, ignore rules, `.env` mode 600, `git diff --check`, three builds, `prisma generate`/`prisma version` | 20 Dec 2026 |
+| Phase 01A Prisma + env policy + Neon | `prisma validate`/`generate` exit 0; sanitised URL policy checks; Neon read-only queries (db `neondb`, role `neondb_owner`, PG 18.7, CONNECT/USAGE/CREATE) | 21 Dec 2026 |
+| Phase 01A local + shadow connectivity & privileges | **BLOCKED** — `password authentication failed for user "yaazhi_dev_user"` with the password stored in `.env` | — |
+| Phase 01B+ suites | to be recorded per phase in DEVELOPMENT_PROGRESS.md | — |

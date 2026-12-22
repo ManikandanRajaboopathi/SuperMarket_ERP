@@ -1,7 +1,9 @@
 # DEVELOPMENT_PROGRESS.md — Yaazhi Super Store ERP
 
 **Architecture version:** 1.0 · **Approved:** 18 December 2026 · **Branch:** `mani`
-**Last updated:** 19 December 2026 · **Current phase:** Phase 00B IMPLEMENTATION COMPLETE — QA PENDING
+**Last updated:** 21 December 2026 · **Current phase:** Phase 01A IN PROGRESS — BLOCKED ON LOCAL DATABASE AUTHENTICATION
+
+> **Phase 00B conditional acceptance: APPROVED (20 Dec 2026).** Phase 01 is authorised to begin. Outstanding manual QA is carried forward into integration testing and UAT.
 
 Companion: [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md) · [`DECISION_LOG.md`](DECISION_LOG.md) · [`TESTING_CHECKLIST.md`](TESTING_CHECKLIST.md)
 
@@ -15,8 +17,8 @@ Companion: [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md) · [`DECISION_LOG.
 |---|---|---|---|
 | 00 | Codebase audit | ✅ Complete | ✅ Passed |
 | 00A | Architecture & documentation | ✅ Complete | ✅ Passed (approved 18 Dec 2026) |
-| 00B | Critical prototype stabilization | ✅ Implementation complete (T1–T11 + Part C) — QA pending | awaiting owner QA & approval for Phase 01 |
-| 01 | Foundation, test harness & sync PoC | ⛔ Not started | requires 00B approval |
+| 00B | Critical prototype stabilization | ✅ Implementation complete (T1–T11 + Part C); permanent suites 123/123 | ✅ **Owner conditional acceptance APPROVED 20 Dec 2026** (ADR-022); manual QA carried into integration testing & UAT |
+| 01 | Foundation, connectivity, sync PoC & test harness | 🟡 **01A in progress** — Prisma + Neon verified; local/shadow auth blocked (01B–01H not started) | 01A blocked on local role password; 01C has its own schema/migration review gate |
 | 02–17 | Implementation phases | ⛔ Not started | each requires explicit owner approval |
 
 Parts A, B and C changes are confined to the frontend prototype and progress/testing documentation. No backend implementation, schema, migration or dependency changes.
@@ -72,11 +74,33 @@ Modified under `apps/frontend/src/`: `main.tsx`, `services/{billingService,custo
 - Verification: Part C harness **49/49** covering all 19 required checks; Part A regression re-run **52/52**, Part B **42/42**, Part B dev-server **8/8** on the final build; `build:shared`/`build:frontend`/`build:backend` exit 0; `git diff --check` clean. The original `/tmp/opencode` harness files were lost in a 19 Dec 2026 `/tmp` cleanup and were recreated this session — results are from the recreated harnesses (reported honestly).
 - Modified under `apps/frontend/src/`: new `services/featureConfigService.ts`, new `pages/settings/SettingsPage.tsx`; `routes/AppRoutes.tsx`, `components/layout/AppLayout.tsx`, `pages/billing/{BillingPage,PosBillingTab}.tsx`, `pages/returns/{SalesReturnsPage,ReturnDashboardTab}.tsx`, `pages/products/{ProductFormModal,ProductsPage,ImportExportModal}.tsx`. No backend, Prisma schema, migration or dependency changes. Documentation: this file, [TESTING_CHECKLIST.md](TESTING_CHECKLIST.md), and Part C amendments across `AGENTS.md`, `ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `BUSINESS_RULES.md` (new §13), `API_CONTRACTS.md`, `DEVELOPMENT_ROADMAP.md`, `DECISION_LOG.md` (ADR-018), `PROJECT_ARCHITECTURE_REVIEW.md`.
 
+### Phase 01A — repository hygiene, environment & connectivity (20–21 Dec 2026, in progress)
+
+Approved scope: repository hygiene, environment configuration, documentation reconciliation and **non-destructive** compatibility verification only. No frontend/backend/shared source, no Prisma schema, no migrations, no DB objects or roles, no dependencies, no manifest/lockfile changes, no commits (ADR-022).
+
+Completed 20 Dec 2026:
+- Resolved the committed merge-conflict markers in `.gitignore` and `README.md` (merged both sides; `.env`/`.env.*` ignored with `!.env.example` tracking, `backups/` + dump patterns added, `.opencode/` ignored, Prisma migration sources and `tests/prototype/` stay tracked).
+- Rebuilt `.env.example` with safe placeholders, sectioned by *required for 01A*, *required for runtime*, *reserved for later phases* (`SHADOW_DATABASE_URL`, `TEST_DATABASE_URL`, `CLOUD_DATABASE_URL`, `ENABLE_CLOUD_SIM=false`), *reserved for Phase 02* (JWT) and *optional integration* (`GEMINI_API_KEY` — still referenced by `products.controller.ts`, therefore preserved). Added `TZ=Asia/Kolkata`.
+- Reconciled approved decisions **D1–D5, R1** and the additional Phase 01 corrections across `DECISION_LOG.md` (ADR-019…022), `DATABASE_DESIGN.md`, `ARCHITECTURE.md`, `API_CONTRACTS.md`, `DEVELOPMENT_ROADMAP.md`.
+- Recorded the owner-run database provisioning procedure (roles/databases, interactive passwords, cross-database limitations, read-only verification) in `DATABASE_DESIGN.md` §8 — **prepared, not executed**.
+
+Completed 21 Dec 2026 (owner provisioned root `.env` and a Neon cloud environment):
+- Verified `.env` exists, mode **600**, Git-ignored; `.env.example` still trackable; **no credential value printed anywhere**.
+- Verified `DATABASE_URL` / `SHADOW_DATABASE_URL` are structurally valid and policy-compliant: both local (`127.0.0.1:5432`), **different databases** (`yaazhi_dev` vs `yaazhi_shadow`), never Neon; `ENABLE_CLOUD_SIM=false`; `TZ=Asia/Kolkata`.
+- Verified `CLOUD_DATABASE_URL` without exposing credentials: **Neon** endpoint (AWS Singapore), database `neondb`, role `neondb_owner`, `sslmode=require`.
+- Verified **Neon** with read-only queries: `current_database()=neondb`, `current_user=neondb_owner`, `PostgreSQL 18.7`, `CONNECT=true`, `public` schema `USAGE=true`/`CREATE=true`, **0 tables** (nothing provisioned by us).
+- `npx prisma validate` → **exit 0** ("Environment variables loaded from .env", schema valid); `npx prisma generate` → **exit 0** (Client v6.19.3, 110 ms).
+- Added optional `CLOUD_DIRECT_DATABASE_URL` placeholder to `.env.example` (reserved for future Prisma cloud migrations; not set in `.env`); documented Neon/Render and the local-vs-cloud rules (ADR-023).
+- **Local and shadow connectivity BLOCKED**: PostgreSQL is listening on `127.0.0.1:5432` and role `yaazhi_dev_user` exists, but authentication fails (`FATAL: password authentication failed for user "yaazhi_dev_user"`) with the password stored in `.env` — the stored password does not match the role password. `.env` was **not** modified.
+
+Blocked: local + shadow read-only checks (`current_database()`, `current_user`, version, CONNECT, `public` USAGE/CREATE, dev-vs-shadow identity, `pg_roles` flags) cannot run until the local password is corrected by the owner.
+
 ## 4. Blockers & open items
 
 | Item | Type | Where |
 |---|---|---|
-| Phase 00B QA review & approval to start Phase 01 | gate | this file §7 |
+| **Local `DATABASE_URL` password does not authenticate** — `yaazhi_dev_user` rejects the password stored in `.env`; local + shadow connectivity/privilege checks blocked | 🚧 **blocker (owner action — fix `.env` or reset the role password locally; never share it in chat)** | this file §6 · Phase 01A |
+| Owner-run provisioning of `yaazhi_test` / `yaazhi_restore_test` (+ optional local `yaazhi_cloud_dev` only if the 01F PoC runs offline) | 🚧 deferred to 01D / 01G / 01F | DATABASE_DESIGN §8 |
 | GST/statutory policy | ⏳ pending policy | BUSINESS_RULES §12 → Phase 03 |
 | Discount/rounding policy | ⏳ pending policy | Phase 03 |
 | Loyalty economics | ⏳ pending policy | Phase 07 |
@@ -84,9 +108,11 @@ Modified under `apps/frontend/src/`: `main.tsx`, `services/{billingService,custo
 | Refund tender / unverified e-payment / damaged-return accounting | ⏳ pending policy | Phase 09 |
 | Pricing mode default & rounding | ⏳ pending policy | Phase 08 |
 | Session duration policy | ⏳ pending policy | Phase 02 |
-| Counter volume, server hardware/OS | ⏳ pending decision | Phase 01 |
-| Cloud provider, sync scope/freshness | ⏳ pending decision | Phase 11–12 |
+| Counter volume, server hardware/OS, client hardware, terminal count, daily billing volume | ⏳ deferred infrastructure decision (ADR-022) — before production sizing/deployment only; **does not block Phase 01A** | Phase 01 / deployment |
+| Cloud provider, sync scope/freshness | 🟡 provider **decided** (Neon + Render, ADR-023); sync scope/freshness still pending | Phase 11–12 |
 | Backup retention/RPO/RTO | ⏳ pending decision | Phase 14 |
+| `.opencode/plans/PROJECT_CODEBASE_AUDIT.md` is tracked although `.opencode/` is now ignored | ⚠️ observation — untracking needs owner instruction | `.gitignore` |
+| `showToast` auto-hide timer not cancelled (`SalesReturnsPage`, `PurchasesPage`) | 🧾 non-blocking technical debt (ADR-022) | frontend prototype |
 
 ## 5. Test results
 
@@ -105,6 +131,19 @@ Modified under `apps/frontend/src/`: `main.tsx`, `services/{billingService,custo
 | Phase 00B Part C | Headless Chrome Part C verification harness (19 required checks: defaults off, persistence, route block, barcode-independent workflows, enable/disable, active-checkout preservation, read-only access, regressions, branding/layout) | 49 passed |
 | Phase 00B Part C | Part A/B regression re-runs on final build (harnesses recreated after `/tmp` cleanup of 19 Dec 2026) | Part A 52/52; Part B 42/42; Part B dev-server 8/8 |
 | 19 Dec 2026 | Permanent regression suites in `tests/prototype/` — full rebuild (`build:shared`, `build:frontend`, `build:backend`) then all four suites run from the repository root, each in its own headless Chrome profile | ✅ Part A **44/44**, Part B **31/31**, Part B dev **8/8**, Part C **40/40** — **123/123**, exit 0; `git diff --check` clean; no manifest/lockfile changes |
+| 20 Dec 2026 (01A) | `npx prisma validate` | ❌ then `P1012 DATABASE_URL` (no `.env`) — **superseded 21 Dec** |
+| 20 Dec 2026 (01A) | `npx prisma generate` / `prisma version` | ✅ exit 0 · Client v6.19.3 · binaryTarget `debian-openssl-1.1.x` · Node v24.21.0 · TS 5.9.3 |
+| 20 Dec 2026 (01A) | Conflict-marker scan · `.env` ignore rules · `.env.example` tracking · `git diff --check` | ✅ no conflict markers; `.env`/nested `.env*` ignored; `.env.example` trackable; diff check clean |
+| 20 Dec 2026 (01A) | `build:shared`, `build:frontend`, `build:backend` | ✅ all exit 0 (frontend `dist/assets/index-*.js` 516.19 kB, existing >500 kB chunk warning only) |
+| 21 Dec 2026 (01A) | `.env` presence, permissions, Git ignore, `.env.example` trackability | ✅ exists, mode **600**, ignored by `.gitignore:16`, `.env.example` trackable; 9 keys, no duplicates, no stray whitespace/control characters |
+| 21 Dec 2026 (01A) | `DATABASE_URL` / `SHADOW_DATABASE_URL` policy check (sanitised — no credentials printed) | ✅ both `postgresql://` on `127.0.0.1:5432`, users present, **different databases** `yaazhi_dev` vs `yaazhi_shadow`, neither is a Neon host |
+| 21 Dec 2026 (01A) | `CLOUD_DATABASE_URL` inspection (sanitised) | ✅ Neon host `ep-…ap-southeast-1.aws.neon.tech`, db `neondb`, user `neondb_owner`, `sslmode=require`, password present |
+| 21 Dec 2026 (01A) | Neon read-only queries via PG18 `psql` | ✅ `current_database()=neondb` · `current_user=neondb_owner` · **PostgreSQL 18.7** · `CONNECT=true` · `public.USAGE=true` `public.CREATE=true` · `tables=0` |
+| 21 Dec 2026 (01A) | `npx prisma validate` | ✅ **exit 0** — "Environment variables loaded from .env"; schema valid |
+| 21 Dec 2026 (01A) | `npx prisma generate --schema=prisma/schema.prisma` | ✅ **exit 0** — Prisma Client **v6.19.3** generated in 110 ms (schema still has no models) |
+| 21 Dec 2026 (01A) | Local dev DB connectivity (`current_database()`, `current_user`, version, CONNECT, `public` USAGE/CREATE, `pg_roles` flags) | ⛔ **BLOCKED** — server listening, role exists, but `FATAL: password authentication failed for user "yaazhi_dev_user"` with the password stored in `.env` |
+| 21 Dec 2026 (01A) | Shadow DB connectivity + dev-vs-shadow identity comparison | ⛔ **BLOCKED** — same authentication failure |
+| 21 Dec 2026 (01A) | `ENABLE_CLOUD_SIM` / `TZ` / cloud-host policy | ✅ `ENABLE_CLOUD_SIM=false`, `TZ=Asia/Kolkata`, local DB not replaced by Neon |
 | Phase 01+ | per-phase suites | ⏳ not run (no suite exists) |
 
 Phase 01+ automated business-rule suites remain **NOT RUN**.
@@ -126,11 +165,21 @@ Two harness defects were found and fixed during reconstruction (both in `tests/p
 
 ## 6. Environment notes
 
-- Workspace: npm workspaces (`apps/frontend`, `apps/backend`, `packages/shared`); Prisma schema at repo root `prisma/schema.prisma`.
-- `DATABASE_URL` not configured; no local PostgreSQL assumed yet — Phase 01 delivers DB + test DB setup.
-- Builds verified green at audit time; re-verify after any dependency-affecting change (deps require approval).
-- Frontend prototype runs entirely on `localStorage` demo data; integration replaces this path phase by phase while preserving UI.
+- Workspace: npm workspaces (`apps/frontend`, `apps/backend`, `packages/shared`); Prisma schema at repo root `prisma/schema.prisma`; Prisma CLI and NestJS `ConfigModule` both resolve the **single root `.env`** — never create `prisma/.env` (Prisma P1008 conflict).
+- PostgreSQL 18.6 at `127.0.0.1:5432`; databases `yaazhi_dev` + `yaazhi_shadow` owned by `yaazhi_dev_user` (no superuser/CREATEDB/CREATEROLE/replication; PUBLIC revoked). Client binaries used explicitly from `/usr/lib/postgresql/18/bin/` — **the default PATH resolves to an older PostgreSQL 16 client**, so scripts must call the PG18 paths directly; do not modify the global PATH.
+- **Root `.env` now exists** (owner-created, mode 600, Git-ignored) and carries `DATABASE_URL`, `SHADOW_DATABASE_URL`, `CLOUD_DATABASE_URL`, `ENABLE_CLOUD_SIM=false`, `TZ=Asia/Kolkata`, `NODE_ENV`, `PORT`, `CORS_ORIGIN`, `VITE_API_BASE_URL`. **Local authentication currently fails** — the stored `yaazhi_dev_user` password does not match the role password. `.env` is never modified by the assistant.
+- **Cloud providers selected (ADR-023):** **Neon** PostgreSQL, AWS Singapore — hosts the cloud sync/reporting database `neondb` as `neondb_owner` on **PostgreSQL 18.7**; **Render** is the planned backend host. Endpoint identifiers and credentials stay only in the owner's root `.env`. Neon is **never** `DATABASE_URL`/`SHADOW_DATABASE_URL`; local operations stay internet-independent; `ENABLE_CLOUD_SIM=false`; local and cloud Prisma migration histories stay separate. Optional `CLOUD_DIRECT_DATABASE_URL` is reserved in `.env.example` for future Prisma cloud migrations (unpooled) and is not set in `.env`.
+- Installed and verified: Prisma **6.19.3** (supported for PostgreSQL 18), NestJS 10.4, TypeScript 5.9.3, Node 24.21.0. No dependency changes in 01A.
+- Builds verified green in 01A; re-verify after any dependency-affecting change (deps require approval).
+- Frontend prototype runs entirely on `localStorage` demo data and makes **no backend API calls**; integration replaces this path phase by phase while preserving UI.
+- `yaazhi_test` (01D) and `yaazhi_restore_test` (01G) are **not provisioned yet**; the local `yaazhi_cloud_dev` block in `DATABASE_DESIGN.md` §8 is now **optional** (cloud side is Neon) — see ADR-023.
 
 ## 7. Next milestone
 
-Owner QA of Phase 00B (manual QA list in [TESTING_CHECKLIST.md](TESTING_CHECKLIST.md)) and explicit approval to start Phase 01. Phase 01 remains gated.
+Phase 01A is **blocked on local database authentication**. Owner action (locally, never in chat): make the stored `DATABASE_URL` password match the `yaazhi_dev_user` role password — either correct `.env` or run `\password yaazhi_dev_user` as the PostgreSQL superuser.
+
+Once connected:
+
+1. Re-run the remaining Phase 01A checks: local + shadow `current_database()`, `current_user`, server version, `CONNECT`, `public` `USAGE`/`CREATE`, `pg_roles` flags, and dev-vs-shadow identity comparison.
+2. Mark Phase 01A complete and stop at the acceptance gate — **PHASE 01A COMPLETE — AWAITING PHASE 01B APPROVAL**.
+3. Phase 01B (NestJS core foundation, API standards, Swagger, Helmet) begins only after that approval.

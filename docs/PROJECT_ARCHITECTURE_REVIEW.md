@@ -513,7 +513,7 @@ These records should not be permanently owned by a single branch.
 | Counter | Required |
 | CashierSession | Required |
 | LoyaltyTransaction | Required for origin and auditing |
-| DocumentSequence | Required |
+| SequenceCounter | Required |
 | AuditLog | Required for operational actions |
 | LocalServer | Required |
 | OutboxEvent | Required |
@@ -587,7 +587,7 @@ The existing `prisma/schema.prisma` remains an empty schema scaffold. The follow
 | `Branch` | Store identity and future branch support |
 | `Counter` | Billing terminal identity |
 | `CashierSession` | Staff responsibility for counter activity |
-| `DocumentSequence` | Transaction-safe document numbering |
+| `SequenceCounter` | Transaction-safe document numbering (canonical name, ADR-019 D1 — supersedes `DocumentSequence`) |
 | `LocalServer` | Registered operational server identity |
 | `StoreSettings` | Approved operational configuration |
 
@@ -738,7 +738,7 @@ UNIQUE RolePermission(roleId, permissionId)
 
 UNIQUE UserRole(userId, roleId, branchId)
 
-UNIQUE OutboxEvent(serverId, streamEpoch, sequenceNumber)
+UNIQUE OutboxEvent(branchId, serverId, streamEpoch, sequenceNumber)
 
 UNIQUE ProcessedEvent(eventId)
 

@@ -31,24 +31,37 @@ Legend: 🟢 business requirement · 🟡 approved technical decision · ⏳ pen
 - **Exclusions:** no code, schema, migrations, deps, commits.
 - **Completion:** ✅ Docs written, verified. **Gate:** passed — architecture approved 18 Dec 2026.
 
-## Phase 00B — Critical prototype stabilization ✅ IMPLEMENTATION COMPLETE (Parts A+B+C) — ⏳ AWAITING OWNER QA & APPROVAL
+## Phase 00B — Critical prototype stabilization ✅ IMPLEMENTATION COMPLETE (Parts A+B+C) — ✅ OWNER CONDITIONAL ACCEPTANCE (20 Dec 2026)
 - **Objective:** Classify and contain prototype defects **before** API integration, without heavy investment in soon-to-be-replaced `localStorage` logic.
 - **Scope:** triage known defects into four buckets — (a) immediate stabilization (e.g. stock storage-key mismatch `yaazhi_inventory_stock_v1` vs `yaazhi_stock_v1`), (b) fix during authoritative API integration (percent-vs-flat discount, `'Cash'` vs `'CASH'` tender drift, walk-in id mismatch, duplicate checkout risk), (c) hide because excluded from MVP (batch/expiry tabs, transfer tab, customer credit fields), (d) defer. Orphan demo seeds removed or clearly marked.
 - **Part C (delivered):** optional POS billing + optional product barcode as prototype-level feature flags (both default off) via centralized `featureConfigService` + Settings page; POS-disabled hiding/route-blocking with active-checkout preservation (never silently discarded); barcode-required flag+block at POS without inventing barcodes; barcode-independent product/purchase/inventory workflows; amendments across the 11 architecture docs (ADR-018). No database, migration or API changes.
 - **Database/migrations:** none.
 - **APIs:** none.
 - **UI:** preserve branding; prefer hide/disable over delete.
-- **Tests:** smoke checks that triaged defects behave as classified; record results.
+- **Tests:** smoke checks that triaged defects behave as classified; record results. Permanent suites in [`tests/prototype/`](../tests/prototype/) — **123/123** (19 Dec 2026).
 - **Completion criteria:** every known defect classified and documented; (a)-bucket fixed and verified; exclusions hidden; build still green.
-- **Gate:** owner approves defect classification + Phase 01 start.
+- **Gate:** owner approval — **conditional acceptance granted 20 Dec 2026** (ADR-022); outstanding manual QA carried into integration testing and UAT.
 
-## Phase 01 — Foundation, test harness & sync PoC
-- **Objective:** Solid base: config, logging, DB connectivity, migrations, test infra, basic backup/restore, minimal sync proof of concept.
-- **Scope:** Prisma init (root `prisma/schema.prisma`); `Branch`, `AuditLog`, `OutboxEvent`, `IdempotencyRecord`, `SequenceCounter` migration; env validation; health endpoint; error model; test harness (unit + integration vs **real PostgreSQL**); safe dev seeds; basic backup/restore verification; **isolated local→cloud sync PoC** (atomic outbox, rollback, duplicate handling, ordered checkpoints — no paid cloud).
-- **Exclusions:** business modules, cloud dashboard, production backup automation.
-- **Pending decisions:** counter count/volume; server hardware/OS.
-- **Tests:** migration up/down, outbox atomicity, idempotency-record uniqueness, backup restore drill.
-- **Completion criteria:** foundation migration applied; test suite runs green in CI-like command; sync PoC demonstrates listed properties; restore drill documented.
+## Phase 01 — Foundation, connectivity, sync PoC & test harness
+- **Objective:** Solid base: config, logging, DB connectivity, migrations, permanent backend test infra, basic backup/restore, minimal sync proof of concept.
+- **Approved execution order (ADR-021):**
+
+  | Batch | Scope |
+  |---|---|
+  | **01A** | Repository hygiene, environment configuration & database connectivity verification |
+  | **01B** | NestJS core foundation, API standards, Swagger/OpenAPI & baseline HTTP security (Helmet) |
+  | **01C** | Prisma foundation models & incremental migrations — **separate schema + migration review gate** |
+  | **01D** | Permanent backend testing infrastructure (unit + integration vs **real PostgreSQL**) |
+  | **01E** | Transaction primitives, idempotency, outbox, audit & safe foundation seed |
+  | **01F** | Isolated local→cloud synchronization PoC (separate cloud process, disabled by default) |
+  | **01G** | Backup & isolated restore verification |
+  | **01H** | Final regression, documentation & acceptance |
+
+- **Scope:** root `prisma/schema.prisma` foundation models — `Branch`, `LocalServer`, `StoreSettings` (both flags default `false`), `AuditLog`, `OutboxEvent`, `IdempotencyRecord`, `SequenceCounter`, `SyncCheckpoint` (ADR-019); env validation; health endpoints; uniform error model; correlation IDs; Swagger/OpenAPI foundation; Helmet baseline; permanent test harness; safe dev seeds; basic backup/restore verification; **isolated local→cloud sync PoC** (atomic outbox, rollback, duplicate handling, lost-ack recovery, gap-free ordered checkpoints — no paid cloud).
+- **Exclusions:** business modules, cloud dashboard, production backup automation, settings API/authorization/frontend integration.
+- **Deferred infrastructure decisions:** client hardware, terminal count, daily billing volume — required before production sizing/deployment, **not** blocking Phase 01A (ADR-022).
+- **Tests:** forward migration replay on a disposable database, outbox atomicity, idempotency-record uniqueness, checkpoint contiguity, backup restore drill (ADR-019 R1 — Prisma has **no** automatic down migrations).
+- **Completion criteria:** foundation migration applied; test suite runs green from one CI-like command; sync PoC demonstrates listed properties; restore drill documented.
 - **Gate:** owner approves foundation + Phase 02.
 
 ## Phase 02 — Authentication & dynamic RBAC

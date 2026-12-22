@@ -33,10 +33,11 @@ Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`BUSINESS_RULES.md`](BUSINES
 
 ### Idempotency (mutations that create financial/loyalty/stock effects)
 
-- Header `Idempotency-Key: <uuid>` + canonical request fingerprint.
-- Same key + same fingerprint → returns original result (replay-safe).
+- Header `Idempotency-Key: <uuid>` + canonical request fingerprint (hash of the canonicalised request).
+- Same key + same fingerprint → returns the **originally committed result** (replay-safe).
 - Same key + different fingerprint → `409 IDEMPOTENCY_FINGERPRINT_MISMATCH`.
-- Record lives in `IdempotencyRecord` (see DATABASE_DESIGN.md §3).
+- Record lives in `IdempotencyRecord` with explicit fields `branchId`, `operation`, `idempotencyKey`, `requestFingerprint`, `responseSnapshot`, `status`; **unique `(branchId, operation, idempotencyKey)`** (ADR-019 D3).
+- Concurrency safety and **atomic persistence of the business result** with the idempotency record are mandatory — a duplicate in-flight request must not produce a second effect.
 
 ### Optimistic concurrency
 
@@ -105,11 +106,21 @@ Roles are DB rows; codes are stable identifiers.
 ### reports (Phase 10)
 | GET | `/reports/sales`, `/reports/inventory`, `/reports/purchases`, `/reports/loyalty` | local, read-only, committed data |
 
-### sync (Phase 11)
+### sync (Phase 11; minimal foundation + isolated PoC in Phase 01)
 | GET | `/sync/status` | checkpoint, pending/failed counts |
 | GET | `/sync/events` | failed/pending event visibility |
 | POST | `/sync/retry/:id` | retry failed event (audited; `sync.manage`) |
 | *(internal)* | outbox worker → cloud ingest | not a local browser API; at-least-once, idempotent |
+
+Synchronization contract (ADR-019):
+
+- Stream identity for events **and** checkpoints is `branchId + serverId + streamEpoch + sequenceNumber`.
+- Checkpoints advance **only across contiguous acknowledged sequences**; gaps are never skipped.
+- **Failed events are never silently skipped** — they stay visible (`status = FAILED`, `lastError`) and are retryable.
+- Cloud ingestion is idempotent by event identity; a **duplicate event identity carrying a mismatched payload hash is rejected**.
+- **Lost-acknowledgement recovery is mandatory**: if the cloud processed an event the local side still shows as `PENDING`, the resend must remain idempotent.
+- Local business operations must succeed with the cloud unavailable; `503 SYNC_UNAVAILABLE` is confined to sync endpoints.
+- The cloud simulator runs as a **separate process**, is **disabled by default** (`ENABLE_CLOUD_SIM=false`) and is restricted to development/test environments.
 
 ## 4. Request/response examples (canonical shapes)
 

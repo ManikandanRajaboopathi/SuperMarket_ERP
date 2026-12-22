@@ -64,6 +64,8 @@ If documents disagree, the ADR status in `DECISION_LOG.md` wins for decisions; `
 - UUID primary keys on operational records. Unique constraints per `DATABASE_DESIGN.md`.
 - Never run `db push` or destructive migration commands against a shared/production database without approval.
 - Development seeding must be safe and clearly separated from production data.
+- **Single root `.env`** is the one local configuration source (Prisma CLI and NestJS `ConfigModule` both resolve it). Never create `prisma/.env` — Prisma errors `P1008` when the same variable exists in two checked locations. Keep `.env` ignored and `.env.example` tracked with placeholders only.
+- Migration SQL is reviewed before it is applied. Prisma provides no automatic down migrations — rollback is forward repair, disposable-database replay and backup/restore verification (ADR-019 R1).
 
 ## Financial and inventory invariants (enforced in DB + backend, never only in UI)
 
@@ -128,7 +130,7 @@ If documents disagree, the ADR status in `DECISION_LOG.md` wins for decisions; `
 
 ## Phase execution rules
 
-- Phases run in order: 00 (done) → 00A (done) → 00B → 01…17. See the roadmap.
+- Phases run in order: 00 (done) → 00A (done) → 00B (conditionally accepted) → 01…17. Phase 01 runs as batches **01A–01H** per ADR-021. See the roadmap.
 - Each phase has an explicit completion and approval gate. Stop at the gate; do not auto-continue to the next phase.
 - Update `docs/DEVELOPMENT_PROGRESS.md` after each approved phase.
 - Pending business policies (GST, loyalty economics, refund tender rules, etc.) must be resolved before their assigned phase — never silently assume a policy.
