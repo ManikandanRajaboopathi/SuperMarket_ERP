@@ -162,7 +162,8 @@ Deployment-specific only: no backend, Prisma, migration, Neon or test-harness ch
 **Workflow**
 
 - `.github/workflows/deploy-frontend.yml` YAML parsed · **PASS** — `workflow_dispatch` only; `refs/heads/mani` guard in both jobs; `contents: read` / `pages: write` / `id-token: write`; `concurrency: github-pages` with `cancel-in-progress: false`; root `npm ci` → `build:shared` → `build:frontend` (env `VITE_BASE_PATH`, `VITE_ROUTER_MODE`); artifact `apps/frontend/dist` only; **no secrets**
-- Workflow execution / GitHub Pages deployment · **NOT PERFORMED** — requires the owner to commit, push and run the workflow
+- Workflow execution / GitHub Pages deployment · **PASS 22 Dec 2026** — run [`50996044608`](https://github.com/ManikandanRajaboopathi/SuperMarket_ERP/actions/runs/50996044608) (`workflow_dispatch` → `ref: mani`, sha `992d93b`): build 34s, deploy 11s, **success**. Site: `https://manikandanrajaboopathi.github.io/SuperMarket_ERP/`
+- **Live smoke against the deployed site** · **PASS 41/41** — home 200; base-prefixed JS/CSS/woff2/logo 200; all 9 `public/images/**` 200; all 4 bundled media 200; deep path `/SuperMarket_ERP/sales` → 404 (no history fallback); home, `#/sales` deep link, refresh keeps route, login + logo + video, empty-state image, settings + app logo; no overflow at 1440px/390px; localStorage survives full reload; **0 failed/4xx**; **0 credentials in bundle**; fonts served locally (no third-party runtime requests)
 - Render redeploy, backend changes, Prisma schema/migrations, Neon changes · **NOT PERFORMED** — out of scope
 
 ### Phase 02 — Auth & RBAC
@@ -305,5 +306,6 @@ Deployment-specific only: no backend, Prisma, migration, Neon or test-harness ch
 | Phase 01A Prisma runtime query | `validate`/`generate` exit 0; `$queryRawUnsafe` returned `{"db":"yaazhi_dev","usr":"yaazhi_dev_user"}`; model-level queries deferred (zero-model schema) | 22 Dec 2026 |
 | Phase 01A hosting readiness audit | Render build/start commands, `GET /api/health` 200, CORS preflight 204, all-interface bind, platform `PORT` precedence, GitHub Pages repo facts — **plan only, nothing deployed** (`HOSTING_DEPLOYMENT_PLAN.md`) | 22 Dec 2026 |
 | Phase 01A **acceptance** | all mandatory checks pass — **awaiting owner approval before Phase 01B** | 22 Dec 2026 |
-| GitHub Pages preparation | base path + deployment-specific hash router + 6 asset path fixes + favicon; Pages simulation **38/38**; permanent suites **123/123** on the default build; workflow YAML verified, not run | 22 Dec 2026 |
+| GitHub Pages preparation | base path + deployment-specific hash router + 6 asset path fixes + favicon; Pages simulation **38/38**; permanent suites **123/123** on the default build; workflow YAML verified | 22 Dec 2026 |
+| GitHub Pages **deployment** | workflow committed on `mani` (`07b7155`) and registered on `main` (`80a4d62`, single file only); `mani` added to the `github-pages` branch policy; run `50996044608` **success** → `https://manikandanrajaboopathi.github.io/SuperMarket_ERP/`; **live smoke 41/41**; Render `GET /api/health` → 200 | 22 Dec 2026 |
 | Phase 01B+ suites | to be recorded per phase in DEVELOPMENT_PROGRESS.md | — |

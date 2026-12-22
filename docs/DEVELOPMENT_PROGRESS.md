@@ -5,7 +5,7 @@
 
 > **Phase 00B conditional acceptance: APPROVED (20 Dec 2026).** Phase 01 is authorised to begin. Outstanding manual QA is carried forward into integration testing and UAT.
 > **Phase 01A complete: 22 Dec 2026** — all mandatory checks pass. **Stopped at the Phase 01A acceptance gate.** Phase 01B does not start without owner approval.
-> **Hosting:** Render initial deployment succeeded (`https://yaazhi-erp-cloud-api.onrender.com`, `/api/health`, commit `29a24cc`). GitHub Pages prepared in the working tree — **not committed, not pushed, not run** (ADR-024, ADR-025).
+> **Hosting:** Render initial deployment succeeded (`https://yaazhi-erp-cloud-api.onrender.com`, `/api/health` → 200, commit `29a24cc`). **GitHub Pages deployed 22 Dec 2026** — `https://manikandanrajaboopathi.github.io/SuperMarket_ERP/`, built from `mani` @ `992d93b` (run `50996044608`, success; live smoke 41/41). See [`HOSTING_DEPLOYMENT_PLAN.md`](HOSTING_DEPLOYMENT_PLAN.md) (ADR-024, ADR-025).
 
 Companion: [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md) · [`DECISION_LOG.md`](DECISION_LOG.md) · [`TESTING_CHECKLIST.md`](TESTING_CHECKLIST.md)
 
@@ -113,7 +113,7 @@ Completed 22 Dec 2026 (owner corrected local PostgreSQL authentication; HEAD mov
 
 Not a Phase 01 batch; carried out at the owner's request alongside the Render deployment. **No backend, Prisma, migration, Neon or test-harness change.** Decisions recorded as ADR-025; details in [`HOSTING_DEPLOYMENT_PLAN.md`](HOSTING_DEPLOYMENT_PLAN.md).
 
-Applied (working tree only, **uncommitted**):
+Committed as `07b7155` on `mani` and pushed; deployed 22 Dec 2026:
 - `apps/frontend/vite.config.ts` — `base: process.env.VITE_BASE_PATH || '/'`; local base `/` preserved.
 - `apps/frontend/src/App.tsx` — deployment-specific router: `HashRouter` only when `VITE_ROUTER_MODE === 'hash'`, otherwise `BrowserRouter`.
 - `apps/frontend/src/pages/auth/LoginPage.tsx` (5) and `ProductsPage.tsx` (1) — `'/images/…'` → `` `${import.meta.env.BASE_URL}images/…` ``.
@@ -127,8 +127,8 @@ Owner-reported infrastructure state: Render backend live at `https://yaazhi-erp-
 | Item | Type | Where |
 |---|---|---|
 | **Phase 01A acceptance gate** — all mandatory checks pass; Phase 01B must not start without owner approval | 🚧 **gate — awaiting owner** | this file §1 · ADR-021 |
-| **GitHub Pages not deployable yet** — the repository default branch is `main`, and `workflow_dispatch` only registers when the workflow file exists on the default branch; the `github-pages` environment also has a custom branch policy that may not include `mani`. Safest fix (needs owner approval before touching `main`): put **only** the workflow file on `main`, then dispatch with `--ref mani`. | 🚧 **owner approval required** (do not change the default branch, do not merge branches) | ADR-025 · HOSTING_DEPLOYMENT_PLAN §3.1 |
-| **Render Auto-Deploy not verifiable from here** — must be confirmed **disabled** before pushing to `mani`, otherwise a push could redeploy the backend | 🚧 **owner confirmation required before push** | Step 2 safety check |
+| ~~GitHub Pages not deployable yet~~ — **resolved 22 Dec 2026**: default branch stays `main`; **only** the workflow file was added to `main` (`80a4d62`, single-file commit, content identical to `mani`), then dispatched with `--ref mani`. The workflow's `GITHUB_REF != refs/heads/mani` guard keeps `main` fail-closed. The `github-pages` environment initially allowed only `main` (deploy rejected: *"Branch `mani` is not allowed"*); `mani` was added to its branch policy → `["main","mani"]`. | ✅ **resolved** | ADR-025 · HOSTING_DEPLOYMENT_PLAN §3.1 |
+| ~~Render Auto-Deploy not verifiable from here~~ — **resolved 22 Dec 2026**: owner confirmed auto-deploy **disabled** before the push; the push to `mani` (`29a24cc..992d93b`) did not redeploy the backend. | ✅ **resolved** | Step 2 safety check |
 | **Render service database unverified** — commit `29a24cc` has a single NestJS app reading `DATABASE_URL`; the owner must confirm which database it is bound to and that no local credential was entered in Render | 🚧 **owner verification** (ADR-024 §7 decision 1) | HOSTING_DEPLOYMENT_PLAN §1, §7 |
 | Owner-run provisioning of `yaazhi_test` / `yaazhi_restore_test` | 🚧 deferred to 01D / 01G | DATABASE_DESIGN §8 |
 | **Render deployment blocked** — what database the Render-hosted backend uses is undecided; the repo has a single NestJS app with no cloud entry point | 🟡 decision required before any Render deploy (ADR-024) | HOSTING_DEPLOYMENT_PLAN §7 decision 1 |
@@ -232,13 +232,6 @@ Two harness defects were found and fixed during reconstruction (both in `tests/p
 Awaiting the owner:
 
 1. **Approve Phase 01A** → then Phase 01B (NestJS core foundation, API standards, Swagger, Helmet) may begin. Phase 01C keeps its own schema + migration review gate.
-2. **Commit and push the GitHub Pages preparation, then run the workflow** (no commit or push is made automatically):
-   ```bash
-   git add .github/workflows/deploy-frontend.yml apps/frontend docs AGENTS.md
-   git commit -m "feat: prepare GitHub Pages deployment (base path, hash router, workflow)"
-   git push origin mani
-   # then: GitHub → Actions → "Deploy frontend to GitHub Pages" → Run workflow → branch mani
-   ```
-   Expected site: `https://manikandanrajaboopathi.github.io/SuperMarket_ERP/`
+2. ~~Commit and push the GitHub Pages preparation, then run the workflow~~ — ✅ **done 22 Dec 2026**. Site: `https://manikandanrajaboopathi.github.io/SuperMarket_ERP/` (run `50996044608`, success; live smoke 41/41; permanent suites 123/123). Re-deploy: `gh workflow run deploy-frontend.yml --ref mani` (requires the workflow file to remain on `main`, and `mani` to remain an allowed branch in the `github-pages` environment).
 3. **Confirm the Render service's `DATABASE_URL`** (which database it is bound to) and that no local credential was entered in Render — [`HOSTING_DEPLOYMENT_PLAN.md`](HOSTING_DEPLOYMENT_PLAN.md) §7 decision 1.
 4. Later owner actions that do **not** block Phase 01B: Neon pooled endpoint + least-privilege runtime role (§4 S6), `yaazhi_test` (before 01D) and `yaazhi_restore_test` (before 01G) per `DATABASE_DESIGN.md` §8.

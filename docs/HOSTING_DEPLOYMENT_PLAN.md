@@ -3,14 +3,14 @@
 **Status:** 🟢 **PARTIALLY IMPLEMENTED** — Render backend deployed by the owner; GitHub Pages preparation prepared in the working tree (workflow **not yet committed or run**) · **Created:** 22 December 2026 · **Updated:** 22 December 2026
 **Branch:** `mani` · **Repository:** `ManikandanRajaboopathi/SuperMarket_ERP` (PUBLIC, default branch `main`)
 
-> This document is a deployment **readiness audit and plan**. Where a step has been carried out it is marked explicitly. Nothing has been pushed, and no workflow has been run, without the owner's instruction.
+> This document is a deployment **readiness audit and plan**. Where a step has been carried out it is marked explicitly. Nothing is pushed, and no workflow is run, without the owner's instruction.
 
 **Current deployment state**
 
 | Target | State |
 |---|---|
-| Render backend | ✅ **initial deployment succeeded** (owner) — `https://yaazhi-erp-cloud-api.onrender.com`, health `GET /api/health`, deployed commit **`29a24cc`** |
-| GitHub Pages | 🟡 **prepared, not deployed** — `.github/workflows/deploy-frontend.yml` created in the working tree; not committed, not pushed, not run; Pages source already set to *GitHub Actions* (owner) |
+| Render backend | ✅ **initial deployment succeeded** (owner) — `https://yaazhi-erp-cloud-api.onrender.com`, health `GET /api/health` → **200** `{"status":"ok","service":"billing-inventory-backend"}`, deployed commit **`29a24cc`** |
+| GitHub Pages | ✅ **deployed** (22 Dec 2026) — `https://manikandanrajaboopathi.github.io/SuperMarket_ERP/`, built from `mani` @ `992d93b`, run [`50996044608`](https://github.com/ManikandanRajaboopathi/SuperMarket_ERP/actions/runs/50996044608) |
 
 Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`DECISION_LOG.md`](DECISION_LOG.md) (ADR-023, ADR-024) · [`DEVELOPMENT_PROGRESS.md`](DEVELOPMENT_PROGRESS.md)
 
@@ -137,9 +137,9 @@ Until that separation exists, **no Render deployment should be made.**
 | Item | Finding |
 |---|---|
 | Repository visibility | **PUBLIC** (verified via `gh repo view`) → GitHub Pages eligible |
-| GitHub Pages status | **not enabled** (`GET …/pages` → 404) |
-| Default branch | `main`; `mani` is **3 ahead**, `main` has **0 unique commits** (fast-forwardable) |
-| Workflows | ✅ `.github/workflows/deploy-frontend.yml` **created in the working tree** (not committed, not run); no other workflow |
+| GitHub Pages status | ✅ **enabled** (was 404 on 22 Dec; now `build_type: workflow`, `public: true`, `https_enforced: true`) |
+| Default branch | `main` (**unchanged**); `mani` is the development branch and the deployment branch |
+| Workflows | ✅ `.github/workflows/deploy-frontend.yml` **committed on `mani`** (`07b7155`) **and registered on `main`** (`80a4d62`, single-file commit) so `workflow_dispatch` is available |
 | GitHub Pages source | ✅ set to **GitHub Actions** (owner) |
 | Vite `base` | ✅ now `process.env.VITE_BASE_PATH || '/'` → default `/` locally, `/SuperMarket_ERP/` on Pages |
 | Router | ✅ now **deployment-specific**: `HashRouter` when `VITE_ROUTER_MODE=hash`, otherwise `BrowserRouter` (local dev, preview and the permanent suites are unchanged) |
@@ -223,20 +223,20 @@ Not yet committed, pushed or run. Summary of the file that exists in the working
 
 YAML parsed and structure verified (`workflow_dispatch`, both jobs, 8 build steps, env block present).
 
-### 3.1 Deployment eligibility (verified 22 Dec 2026) — ⚠️ blocked
+### 3.1 Deployment eligibility (resolved 22 Dec 2026) — ✅ deployed
 
 | Fact | Value |
 |---|---|
-| Repository default branch | **`main`** (must not be changed) |
-| Workflow files on the repository | **0** (the workflow exists only on `mani` until pushed) |
+| Repository default branch | **`main`** — **unchanged** (never switched, never merged into) |
 | GitHub rule | *"This event will only trigger a workflow run if the workflow file exists on the default branch."* — the **Run workflow** button and `gh workflow run` / the dispatch API only work once the file is present on `main`. Once it has run at least once it can then be dispatched against **any** ref. |
-| Consequence | Pushing the workflow to `mani` alone makes it **undispatchable**. |
-| `github-pages` environment | `custom_branch_policies: true` (a branch-policy protection rule exists; the selected branches are not exposed by the API) — confirm `mani` is an allowed deployment branch, otherwise the deploy job is rejected |
-| Pages config | `build_type: workflow`, `html_url: https://manikandanrajaboopathi.github.io/SuperMarket_ERP/`, `public: true`, `https_enforced: true`; **0 builds to date** |
+| Resolution (owner-approved) | **Only** `.github/workflows/deploy-frontend.yml` was added to `main` as a single minimal commit (`80a4d62`) — no application code, no docs, no merge, default branch unchanged. Content hash verified **identical** to the `mani` copy. |
+| Fail-closed guarantee | The workflow's `GITHUB_REF != refs/heads/mani → exit 1` guard means any dispatch against `main` **fails before building**, so `main` can never be deployed by this workflow. |
+| `github-pages` environment | `custom_branch_policies: true`. Initial policy allowed only **`main`**, so the first deploy job was rejected with *"Branch `mani` is not allowed to deploy to github-pages due to environment protection rules."* Owner-approved fix: `mani` added via `POST …/environments/github-pages/deployment-branch-policies` → allowed branches now **`["main","mani"]`** (reversible). |
+| Pages config | `build_type: workflow`, `html_url: https://manikandanrajaboopathi.github.io/SuperMarket_ERP/`, `public: true`, `https_enforced: true`, `custom_404: false` |
+| Dispatched run | [`50996044608`](https://github.com/ManikandanRajaboopathi/SuperMarket_ERP/actions/runs/50996044608) — `workflow_dispatch` → `ref: mani`, sha `992d93b`, **success** (build 34s, deploy 11s) |
+| Deployment record | `ref: mani`, `sha: 992d93b`, created `2026-12-22T07:03:02Z` |
 
-**Safest solution (owner approval required before touching `main`):** add **only** `.github/workflows/deploy-frontend.yml` to `main` as a single minimal commit — no application code, no docs, no branch merge, default branch unchanged. The workflow then registers on `main`, and the run is dispatched with `--ref mani` so the copy on `mani` (and `mani`'s code) is what actually executes. The workflow's own `GITHUB_REF != refs/heads/mani` guard makes any dispatch against `main` fail closed, so `main` can never be deployed by this workflow.
-
-**Not acceptable:** changing the default branch (forbidden), merging `mani` into `main` (forbidden), or adding a `push` trigger (would make deployment automatic instead of manual).
+**Rejected alternatives (kept rejected):** changing the default branch (forbidden) · merging `mani` into `main` (forbidden) · adding a `push` trigger (would make deployment automatic instead of manual).
 
 Notes:
 - `vite.config.ts` reads `base` from `VITE_BASE_PATH`, so no `--base` CLI argument is needed.
@@ -276,7 +276,7 @@ Notes:
 
 ---
 
-## 6. Deployment-specific file changes — ✅ applied (working tree, uncommitted)
+## 6. Deployment-specific file changes — ✅ applied and committed (`07b7155`, pushed to `mani`)
 
 **Frontend / Pages — the smallest necessary set, all applied:**
 
@@ -320,7 +320,7 @@ Notes:
 | 1 | **Phase 01A acceptance** — this plan's companion report | **owner approval (current gate)** |
 | 2 | Phases 01B → 01E (API foundation, schema + migrations, test infra, transactions) | phase gates per ADR-021 |
 | 3 | Owner decisions 2–4 (Pages branch, base path, deep links) | ✅ **done** — `mani`, `/SuperMarket_ERP/`, hash router (ADR-025) |
-| 4 | Frontend-only GitHub Pages deploy (static, no DB, no backend) | 🟡 **prepared** — needs owner commit + push + *Run workflow* |
+| 4 | Frontend-only GitHub Pages deploy (static, no DB, no backend) | ✅ **done 22 Dec 2026** — live at `https://manikandanrajaboopathi.github.io/SuperMarket_ERP/` |
 | 5 | Owner provisions a least-privilege Neon runtime role (§4 S6) | owner |
 | 6 | Phase 01F sync PoC — **isolated** from hosted Neon (§4 S3) | phase gate |
 | 7 | Phase 01G backup/restore verification | phase gate |
@@ -349,7 +349,7 @@ Notes:
 | External CDN references | ✅ none |
 | Credentials in tracked files | ✅ none (only `.env.example` placeholders) |
 | `npm ci` on Render | ⏳ **not executed locally** — dependency installation out of scope for 01A |
-| Render / GitHub Pages deployment | Render ✅ deployed by the owner (`29a24cc`); GitHub Pages ⏳ **not deployed** — workflow created but not committed, pushed or run |
+| Render / GitHub Pages deployment | Render ✅ deployed by the owner (`29a24cc`), `GET /api/health` → 200; GitHub Pages ✅ **deployed** from `mani` @ `992d93b` (run `50996044608`) |
 
 **GitHub Pages preparation (22 Dec 2026)**
 
@@ -368,3 +368,19 @@ Notes:
 | Pages simulation (dist served at `/SuperMarket_ERP/`, **no** history fallback) | ✅ **38/38** — index/assets/fonts/images 200; deep path `/SuperMarket_ERP/sales` → 404 (proving no fallback is needed); home, `#/sales` deep link, **refresh keeps route**, login screen + logo + video, products empty-state image, settings + app logo, no horizontal overflow at 1440px and 390px, localStorage probe survives full reload, **0 failed/4xx network requests**, **0 credentials in bundle** |
 | Workflow YAML structure | ✅ parsed — `workflow_dispatch` only, permissions, concurrency `github-pages`, build (8 steps, env `VITE_BASE_PATH`/`VITE_ROUTER_MODE`), deploy gated on `refs/heads/mani` |
 | Tracked-file secret sweep / conflict markers / `git diff --check` | ✅ none; tree clean apart from the intended changes; HEAD `29a24cc`, 0 ahead of `origin/mani` |
+
+**GitHub Pages live verification (22 Dec 2026, after deployment)**
+
+Live site: `https://manikandanrajaboopathi.github.io/SuperMarket_ERP/` · run [`50996044608`](https://github.com/ManikandanRajaboopathi/SuperMarket_ERP/actions/runs/50996044608) (success) · build 34s, deploy 11s · deployment `ref: mani`, `sha: 992d93b`
+
+| Check | Result |
+|---|---|
+| Permanent suites vs committed default build | ✅ **123/123** (44 + 31 + 8 + 40, all exit 0) — re-run against the exact committed state |
+| Live smoke (same harness, pointed at the real site) | ✅ **41/41** — home 200, base-prefixed JS/CSS/woff2/logo 200, all 9 `public/images/**` 200, all 4 bundled media 200, deep path `/SuperMarket_ERP/sales` → **404** (no history fallback needed), home renders, `#/sales` deep link, **refresh keeps route**, login + logo + video, products empty-state image, settings + app logo, no horizontal overflow at 1440px and 390px, localStorage survives full reload, **0 failed/4xx**, **0 credentials in bundle** |
+| Fonts served from the site itself | ✅ `bootstrap-icons-….woff2` (134 012 B) and `….woff` (180 288 B) → 200, `font/…` content types |
+| Offline-safety of the bundle | ✅ no `@import`, no external `url()`; the only `https://` matches in CSS are `data:image/svg+xml` XML namespaces and license comments — **0 runtime third-party requests** |
+| Live Render health | ✅ `GET /api/health` → **200** `{"status":"ok","service":"billing-inventory-backend","timestamp":"2026-12-22T07:12:04.347Z"}` (27.8 s cold start) |
+| CORS observed on Render | ✅ `access-control-allow-origin: http://localhost:5173` only — the Pages origin is **not** allowed, confirming the frontend is not wired to Render and no Neon integration is implied |
+| Repo state after deployment | ✅ `mani` clean, `ahead=0 behind=0` vs `origin/mani`, HEAD `992d93b`; `main` contains **only** the workflow file under `.github/` |
+
+> Note on the first live run: an initial smoke pass reported 4 failures (login logo, empty-state image, app logo, "no failed requests"). Diagnosis showed every image was in the DOM with the correct base-prefixed `src` and returned HTTP 200, but was still decoding on the cold GitHub Pages CDN when sampled, plus three `Media net::ERR_ABORTED` from the harness navigating away mid-video. After waiting for image decode and separating navigation-caused media aborts, the result is **41/41**. No application defect was found and no assertion was removed.
