@@ -132,11 +132,45 @@ Compatible versions of `jest`, `ts-jest`, `@types/jest`, `@nestjs/testing`, `sup
 
 **Consequences:** cloud database provisioning is owner-managed in Neon, so no local `yaazhi_cloud_dev` role/database is required for the cloud side (see `DATABASE_DESIGN.md` §8 note); no cloud credentials are needed to start local development.
 
+## ADR-024 — Hosting topology: GitHub Pages + Render + GitHub repository ✅ ACCEPTED (22 Dec 2026)
+**Decision:** the full selected hosting topology is **Neon** (cloud sync/reporting database, AWS Singapore), **Render** (backend host), **GitHub Pages** (React frontend demo and future cloud reporting UI) and **GitHub** `ManikandanRajaboopathi/SuperMarket_ERP` (PUBLIC, development branch `mani`). The deployment readiness audit and proposed workflow live in [`HOSTING_DEPLOYMENT_PLAN.md`](HOSTING_DEPLOYMENT_PLAN.md) — plan only, nothing deployed.
+
+**Binding constraints recorded with this decision:**
+- The **local operational backend is never deployed against Neon**, and the local `DATABASE_URL` / `SHADOW_DATABASE_URL` are never replaced. Local database credentials are never given to Render.
+- The repository holds a **single NestJS application** today; a **separate cloud entry point** must exist before any Render deployment (see the hosting plan §1.5).
+- GitHub Pages serves a **static, unauthenticated prototype demo**. Public frontend hosting is **not** authenticated cloud reporting readiness (Phase 02 auth + Phase 12 reporting are separate, later deliverables).
+- Build-time `VITE_*` variables are public once bundled and must **never** carry credentials, tokens or database URLs.
+- The Phase 01F synchronization PoC stays **isolated from hosted Neon** by default, and cloud integration testing never resets or modifies the hosted Neon database.
+- The Neon **owner role (`neondb_owner`) is not the final least-privilege runtime role** — an owner-managed least-privilege role must be created before any hosted backend runs. Phase 01A created no roles.
+- Local and cloud Prisma migration histories stay separate (ADR-019 R1); the direct/unpooled Neon endpoint is reserved for cloud migrations, the pooled endpoint for runtime.
+
+**Not decided (owner, tracked in the hosting plan §7):** which database the Render-hosted backend uses (**blocks Render**), Pages source branch (`mani` vs `main`), Vite base path / custom domain, deep-link strategy, Neon pooled-endpoint confirmation, least-privilege role name, Render instance/region/cost.
+
+**Consequences:** GitHub Pages can be prepared and deployed independently of Render and of the database; Render stays blocked until the cloud entry point and its database are decided.
+
+## ADR-025 — GitHub Pages deployment configuration ✅ ACCEPTED (22 Dec 2026)
+**Decision:** the frontend is prepared for GitHub Pages with the **smallest deployment-specific changes**, leaving local development and all existing behaviour untouched.
+
+| Ref | Decision |
+|---|---|
+| **P1** | **Base path `/SuperMarket_ERP/`** is applied only through `VITE_BASE_PATH`, read by `apps/frontend/vite.config.ts` as `base: process.env.VITE_BASE_PATH || '/'`. Unset ⇒ the existing local base `/` (dev, preview and regression suites) is preserved exactly. |
+| **P2** | **Routing is deployment-specific:** `App.tsx` uses `HashRouter` only when `VITE_ROUTER_MODE === 'hash'`, otherwise `BrowserRouter`. The Pages workflow sets `hash`; local development, preview and every permanent regression suite leave it unset, so their URLs and assertions are unchanged. No `404.html` history fallback is used. |
+| **P3** | **Static asset paths** in app source use `` `${import.meta.env.BASE_URL}images/…` `` (6 occurrences: `LoginPage.tsx` ×5, `ProductsPage.tsx` ×1). Bundled assets, CSS font URLs and `public/**` already resolve correctly once `base` is set. |
+| **P4** | `<link rel="icon" href="data:,">` was added to `index.html` so static hosting does not 404 on `/favicon.ico`; no favicon is displayed, exactly as before. |
+| **P5** | The workflow **`.github/workflows/deploy-frontend.yml`** triggers on **`workflow_dispatch` only**, is **restricted to `refs/heads/mani`**, requests `contents: read` / `pages: write` / `id-token: write`, uses `concurrency: github-pages` with `cancel-in-progress: false`, installs with `npm ci` at the repository root, builds `shared` then `frontend`, and uploads **only** `apps/frontend/dist`. It contains **no secrets**. |
+| **P6** | The GitHub Pages demo is a **static, unauthenticated prototype**: it makes no network calls, ships no `VITE_API_BASE_URL`, and is **not** authenticated cloud reporting readiness (ADR-024). |
+
+**Consequences:** local development, `vite preview` and the permanent suites (123/123) are unaffected; the Pages build is verified separately (38/38 against a simulated `/SuperMarket_ERP/` static host with no history fallback). Deployment still requires the owner to commit, push and run the workflow.
+
+**Open (unchanged):** the database behind the Render service (§7 decision 1 of the hosting plan), the Neon pooled endpoint and the least-privilege runtime role.
+
 ## Change history
 
 | Date | Change |
 |---|---|
 | 18 Dec 2026 | ADR-001…017 created with architecture v1.0 approval (Phase 00A). |
-| 18 Dec 2026 | ADR-018 added — Phase 00B Part C, optional POS billing & product barcode feature flags. |
+| 18 Dec 2026 | ADR-018 added — Phase 00B Part C, optional POS billing & barcode feature flags. |
 | 20 Dec 2026 | ADR-019…022 added — Phase 01 foundation corrections (D1–D5, R1), approved future dependencies, Phase 01 sequence, Phase 00B conditional acceptance & deferred infrastructure. |
 | 21 Dec 2026 | ADR-023 added — Neon (AWS Singapore) selected as the cloud database, Render as the planned backend host. |
+| 22 Dec 2026 | ADR-024 added — full hosting topology (Neon + Render + GitHub Pages + GitHub repo/branch) and hosting safeguards; `HOSTING_DEPLOYMENT_PLAN.md` created (plan only). |
+| 22 Dec 2026 | ADR-025 added — GitHub Pages deployment configuration (base path, deployment-specific hash router, asset path fixes, manual `mani`-only workflow). Render initial deployment recorded by the owner. |

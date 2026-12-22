@@ -41,7 +41,7 @@ Frontend: React + TypeScript + Vite + Bootstrap 5.3 SPA served from the same loc
 - 🟢 Local PostgreSQL is the authoritative operational database.
 - 🟡 Cloud receives one-way local→cloud synchronization; cloud is read-only reporting/monitoring — never authoritative for billing, stock, loyalty or auth.
 - 🟢 No cloud dependency at checkout: local billing, auth, inventory and loyalty work with zero internet.
-- 🟡 **Selected cloud infrastructure (ADR-023):** **Neon** PostgreSQL (AWS Singapore) hosts the cloud synchronization/reporting database; **Render** is the planned backend host. Neon is reached only by the sync worker and read-only reporting paths — never by checkout, and never as `DATABASE_URL`/`SHADOW_DATABASE_URL`. Local and cloud Prisma schemas keep separate migration histories.
+- 🟡 **Selected cloud infrastructure (ADR-023, ADR-024):** **Neon** PostgreSQL (AWS Singapore) hosts the cloud synchronization/reporting database; **Render** is the planned backend host; **GitHub Pages** serves the React frontend demo and the future cloud reporting UI. Neon is reached only by the sync worker and read-only reporting paths — never by checkout, and never as `DATABASE_URL`/`SHADOW_DATABASE_URL`. Local and cloud Prisma schemas keep separate migration histories. The local operational backend is **never** deployed against Neon, and the Neon owner role is **not** the runtime role. Deployment readiness plan: [`HOSTING_DEPLOYMENT_PLAN.md`](HOSTING_DEPLOYMENT_PLAN.md).
 
 ## 4. Runtime environments
 
@@ -49,7 +49,7 @@ Frontend: React + TypeScript + Vite + Bootstrap 5.3 SPA served from the same loc
 |---|---|
 | Development | Local machine; safe seeds; isolated sync PoC |
 | Store (production) | Local store server + LAN counters; internet optional except for sync/reporting |
-| Cloud | **Neon** PostgreSQL (AWS Singapore) — reporting DB + monitoring; receives sync only. Planned backend host: **Render** (ADR-023) |
+| Cloud | **Neon** PostgreSQL (AWS Singapore) — reporting DB + monitoring; receives sync only. Planned backend host: **Render** (ADR-023); frontend demo / future reporting UI: **GitHub Pages** (ADR-024) |
 
 Single-store MVP: exactly one active branch in production. All operational tables still carry `branchId` (UUID) for future multi-branch support.
 

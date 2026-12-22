@@ -57,6 +57,8 @@ Legend: 🟢 business requirement · 🟡 approved technical decision · ⏳ pen
   | **01G** | Backup & isolated restore verification |
   | **01H** | Final regression, documentation & acceptance |
 
+  **Status (22 Dec 2026): 01A ✅ complete** — all mandatory checks pass (local + shadow authenticated, Prisma validate/generate/runtime query, environment security, builds green); **stopped at the 01A acceptance gate, awaiting owner approval before 01B**. Hosting readiness audit recorded in [`HOSTING_DEPLOYMENT_PLAN.md`](HOSTING_DEPLOYMENT_PLAN.md) (plan only — ADR-024; no deployment in Phase 01).
+
 - **Scope:** root `prisma/schema.prisma` foundation models — `Branch`, `LocalServer`, `StoreSettings` (both flags default `false`), `AuditLog`, `OutboxEvent`, `IdempotencyRecord`, `SequenceCounter`, `SyncCheckpoint` (ADR-019); env validation; health endpoints; uniform error model; correlation IDs; Swagger/OpenAPI foundation; Helmet baseline; permanent test harness; safe dev seeds; basic backup/restore verification; **isolated local→cloud sync PoC** (atomic outbox, rollback, duplicate handling, lost-ack recovery, gap-free ordered checkpoints — no paid cloud).
 - **Exclusions:** business modules, cloud dashboard, production backup automation, settings API/authorization/frontend integration.
 - **Deferred infrastructure decisions:** client hardware, terminal count, daily billing volume — required before production sizing/deployment, **not** blocking Phase 01A (ADR-022).

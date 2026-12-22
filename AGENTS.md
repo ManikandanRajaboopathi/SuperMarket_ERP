@@ -40,6 +40,7 @@ Full rationale: [`docs/PROJECT_ARCHITECTURE_REVIEW.md`](docs/PROJECT_ARCHITECTUR
 | Live status | [`docs/DEVELOPMENT_PROGRESS.md`](docs/DEVELOPMENT_PROGRESS.md) |
 | Decisions (ADR) | [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) |
 | Tests | [`docs/TESTING_CHECKLIST.md`](docs/TESTING_CHECKLIST.md) |
+| Hosting & deployment (plan only) | [`docs/HOSTING_DEPLOYMENT_PLAN.md`](docs/HOSTING_DEPLOYMENT_PLAN.md) |
 
 If documents disagree, the ADR status in `DECISION_LOG.md` wins for decisions; `ARCHITECTURE.md` wins for design. Report the conflict — do not silently pick one.
 

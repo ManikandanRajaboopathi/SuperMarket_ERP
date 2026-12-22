@@ -1,7 +1,7 @@
 # TESTING_CHECKLIST.md — Yaazhi Super Store ERP
 
 **Architecture version:** 1.0 · **Approved:** 18 December 2026 · **Branch:** `mani`
-**Status:** Phase 00B **IMPLEMENTATION COMPLETE — OWNER CONDITIONAL ACCEPTANCE APPROVED (20 Dec 2026)**; permanent suites in [`tests/prototype/`](../tests/prototype/) were executed 19 Dec 2026 (**123/123**). Outstanding **manual QA is carried forward into integration testing and UAT** — no unexecuted manual test is marked passed. Phase 01A is in progress: Prisma + Neon verified; **local/shadow connectivity BLOCKED** on `yaazhi_dev_user` password authentication.
+**Status:** Phase 00B **IMPLEMENTATION COMPLETE — OWNER CONDITIONAL ACCEPTANCE APPROVED (20 Dec 2026)**; permanent suites in [`tests/prototype/`](../tests/prototype/) were executed 19 Dec 2026 (**123/123**). Outstanding **manual QA is carried forward into integration testing and UAT** — no unexecuted manual test is marked passed. **Phase 01A COMPLETE (22 Dec 2026)** — all mandatory checks pass, including authenticated local + shadow connectivity and a Prisma runtime query; **stopped at the Phase 01A acceptance gate**.
 
 Companion: [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md) · [`BUSINESS_RULES.md`](BUSINESS_RULES.md) · [`DEVELOPMENT_PROGRESS.md`](DEVELOPMENT_PROGRESS.md)
 
@@ -91,7 +91,7 @@ Automated coverage is limited to the permanent prototype suites above (123/123, 
 
 **Non-blocking technical debt (preserved, ADR-022):** `showToast` in `SalesReturnsPage` and `PurchasesPage` does not cancel its previous 3 500 ms auto-hide timer, so two notices within that window can clear the second one early. Suites wait on the deterministic outcome instead of the toast.
 
-### Phase 01A — repository hygiene, environment & connectivity (20–21 Dec 2026)
+### Phase 01A — repository hygiene, environment & connectivity (20–22 Dec 2026) ✅ COMPLETE
 
 Non-destructive verification only. No schema, migration, database object, role, dependency or manifest was created or changed. No credential value was printed.
 
@@ -113,10 +113,57 @@ Non-destructive verification only. No schema, migration, database object, role, 
 - `npx prisma validate` · **PASS** — exit 0, "Environment variables loaded from .env", schema valid
 - `npx prisma generate` · **PASS** — Client v6.19.3 in 110 ms (schema still has no models, so the client is empty)
 - **Neon** read-only checks via PG18 `psql` · **PASS** — `current_database()=neondb`, `current_user=neondb_owner`, **PostgreSQL 18.7**, `CONNECT=true`, `public.USAGE=true`, `public.CREATE=true`, `tables=0`
-- Local dev DB: `current_database()`, `current_user`, version, `CONNECT`, `public` `USAGE`/`CREATE`, `pg_roles` flags · **BLOCKED** — server listening and role exists, but `FATAL: password authentication failed for user "yaazhi_dev_user"` for the password stored in `.env`
-- Shadow DB connectivity + dev-vs-shadow identity comparison · **BLOCKED** — same authentication failure
-- Read-only `SELECT 1` **through Prisma** · **DEFERRED to Phase 01C** — the schema has no models to query. No temporary model was introduced.
-- Migration probe / `migrate dev` / `migrate reset` / `db push` / schema edits / role or database creation · **NOT PERFORMED** — explicitly out of scope for 01A
+- Local dev DB / shadow DB connectivity · ⛔ then **BLOCKED** — `password authentication failed for user "yaazhi_dev_user"` (superseded 22 Dec below)
+
+**22 Dec 2026** (owner corrected local PostgreSQL authentication)
+
+- `.env` security re-check (mode **600**, ignored at `.gitignore:16`, 9 keys, no duplicates, no encoding issues) · **PASS**
+- **Local `yaazhi_dev`** via PG18 `psql` — `current_database()`, `current_user`, server version, `CONNECT`, `public` `USAGE`/`CREATE`, `pg_roles` flags · **PASS** — `yaazhi_dev` / `yaazhi_dev_user` / **PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1)** / `CONNECT=true` / `USAGE=true` `CREATE=true` / `super=false createdb=false createrole=false replication=false canlogin=true bypassrls=false` / `is_superuser=false` / `tables=0`
+- **Shadow `yaazhi_shadow`** — same check set · **PASS** — `yaazhi_shadow` / `yaazhi_dev_user` / **PostgreSQL 18.6** / `CONNECT=true` / `USAGE=true` `CREATE=true` / identical least-privilege role flags / `tables=0`
+- **dev-vs-shadow identity comparison** · **PASS** — different databases; both owned by `yaazhi_dev_user`; `public CONNECT=false` on both
+- **Neon** re-verification (identity, version, CONNECT, schema privileges, role flags) · **PASS** — `neondb` / `neondb_owner` / **PostgreSQL 18.7** / `CONNECT=true` / `USAGE=true` `CREATE=true` / `tables=0`; role flags `createdb=true createrole=true replication=true bypassrls=true` → **owner role confirmed unsuitable as the runtime role** (ADR-024)
+- `npx prisma validate` / `npx prisma generate --schema=prisma/schema.prisma` · **PASS** — both exit 0, Client v6.19.3
+- **Prisma runtime read-only query** (`PrismaClient.$queryRawUnsafe`) · **PASS** — exit 0, returned `{"db":"yaazhi_dev","usr":"yaazhi_dev_user"}`
+- **Model-level Prisma query** · **DEFERRED to Phase 01C** — the schema still has **no models**; the zero-model limitation is preserved and no temporary model was introduced
+- `build:shared` / `build:backend` / `build:frontend` re-run · **PASS** — all exit 0
+- Tracked-file secret sweep · **PASS** — no credentials in tracked files (only `.env.example` placeholders); conflict markers 0; working tree clean; HEAD `29a24cc` in sync with `origin/mani`
+- Hosting readiness audit (Render build/start commands, `GET /api/health` 200, CORS preflight, all-interface bind, Pages repo facts) · **PASS — plan only** recorded in [`HOSTING_DEPLOYMENT_PLAN.md`](HOSTING_DEPLOYMENT_PLAN.md)
+- Migration probe / `migrate dev` / `migrate reset` / `db push` / schema edits / role or database creation / `npm ci` / Render deploy / GitHub Pages deploy / GitHub Actions workflow · **NOT PERFORMED** — explicitly out of scope for 01A
+
+**Phase 01A sign-off:** all mandatory checks pass. **Awaiting owner acceptance before Phase 01B.**
+
+### GitHub Pages deployment preparation (22 Dec 2026, owner-directed — outside the Phase 01 batch order)
+
+Deployment-specific only: no backend, Prisma, migration, Neon or test-harness change; UI design unchanged; `localStorage` prototype behaviour unchanged.
+
+**Build verification**
+
+- Default build (no `VITE_BASE_PATH` / `VITE_ROUTER_MODE`) · **PASS** — `src="/assets/index-CGgGRVaX.js"`, no hash-router code, `build:shared` / `build:frontend` / `build:backend` / `npx prisma validate` all exit 0
+- Pages build (`VITE_BASE_PATH=/SuperMarket_ERP/`, `VITE_ROUTER_MODE=hash`) · **PASS** — `/SuperMarket_ERP/assets/…` in `index.html`, `url(/SuperMarket_ERP/assets/bootstrap-icons-….woff2)` in CSS, hash routing present
+- Absolute `/images/…` literals · **PASS** — 6/6 now `BASE_URL`-prefixed; 0 un-prefixed leftovers on the Pages build; local build unchanged
+- Asset availability under `/SuperMarket_ERP/` · **PASS** — all 9 `public/images/**` files and all 4 bundled media return HTTP 200
+- Favicon · **PASS** — `<link rel="icon" href="data:,">`; no `/favicon.ico` request
+
+**Regression**
+
+- Permanent suites `tests/prototype/{part-a,part-b,part-b-dev,part-c}.mjs` against the default build · **PASS 123/123** (44 + 31 + 8 + 40), all exit 0 — no assertion weakened, `BrowserRouter` still used locally
+
+**Static hosting behaviour (simulated GitHub Pages: `dist` served at `/SuperMarket_ERP/`, 404 for unknown paths, no history fallback)** · **PASS 38/38**
+
+- index / JS / CSS / font / every public image / every bundled media → 200
+- `/SuperMarket_ERP/sales` (deep path) → 404, proving no history fallback is required
+- home renders at `/SuperMarket_ERP/#/`; `#/sales` deep link renders; **refresh keeps the route**
+- login screen renders (form, "Sign In", © Yaazhi Super Store); login logo and background video load
+- products empty-state image (`empty-stock.jpg`) loads under base; settings route + app logo render
+- no horizontal overflow at 1440px or 390px (responsive)
+- `localStorage` probe written and **survives a full reload** (prototype behaviour preserved)
+- **0** failed / 4xx network requests; **0** database or API credentials in the bundle
+
+**Workflow**
+
+- `.github/workflows/deploy-frontend.yml` YAML parsed · **PASS** — `workflow_dispatch` only; `refs/heads/mani` guard in both jobs; `contents: read` / `pages: write` / `id-token: write`; `concurrency: github-pages` with `cancel-in-progress: false`; root `npm ci` → `build:shared` → `build:frontend` (env `VITE_BASE_PATH`, `VITE_ROUTER_MODE`); artifact `apps/frontend/dist` only; **no secrets**
+- Workflow execution / GitHub Pages deployment · **NOT PERFORMED** — requires the owner to commit, push and run the workflow
+- Render redeploy, backend changes, Prisma schema/migrations, Neon changes · **NOT PERFORMED** — out of scope
 
 ### Phase 02 — Auth & RBAC
 - Login success/failure; logout revokes session · NOT RUN
@@ -254,5 +301,9 @@ Non-destructive verification only. No schema, migration, database object, role, 
 | Phase 00B owner QA | **Conditional acceptance APPROVED 20 Dec 2026** (ADR-022); full manual QA list above carried forward into integration testing & UAT — still NOT RUN | 20 Dec 2026 |
 | Phase 01A hygiene/environment/builds | conflict-marker scan, ignore rules, `.env` mode 600, `git diff --check`, three builds, `prisma generate`/`prisma version` | 20 Dec 2026 |
 | Phase 01A Prisma + env policy + Neon | `prisma validate`/`generate` exit 0; sanitised URL policy checks; Neon read-only queries (db `neondb`, role `neondb_owner`, PG 18.7, CONNECT/USAGE/CREATE) | 21 Dec 2026 |
-| Phase 01A local + shadow connectivity & privileges | **BLOCKED** — `password authentication failed for user "yaazhi_dev_user"` with the password stored in `.env` | — |
+| Phase 01A local + shadow connectivity & privileges | local `yaazhi_dev` + shadow `yaazhi_shadow` authenticated: identity, PG 18.6, CONNECT, `public` USAGE/CREATE, least-privilege role flags, dev≠shadow | 22 Dec 2026 |
+| Phase 01A Prisma runtime query | `validate`/`generate` exit 0; `$queryRawUnsafe` returned `{"db":"yaazhi_dev","usr":"yaazhi_dev_user"}`; model-level queries deferred (zero-model schema) | 22 Dec 2026 |
+| Phase 01A hosting readiness audit | Render build/start commands, `GET /api/health` 200, CORS preflight 204, all-interface bind, platform `PORT` precedence, GitHub Pages repo facts — **plan only, nothing deployed** (`HOSTING_DEPLOYMENT_PLAN.md`) | 22 Dec 2026 |
+| Phase 01A **acceptance** | all mandatory checks pass — **awaiting owner approval before Phase 01B** | 22 Dec 2026 |
+| GitHub Pages preparation | base path + deployment-specific hash router + 6 asset path fixes + favicon; Pages simulation **38/38**; permanent suites **123/123** on the default build; workflow YAML verified, not run | 22 Dec 2026 |
 | Phase 01B+ suites | to be recorded per phase in DEVELOPMENT_PROGRESS.md | — |
