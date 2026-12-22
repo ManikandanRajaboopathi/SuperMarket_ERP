@@ -1,0 +1,71 @@
+# Builds the React + Vite prototype and deploys it to GitHub Pages.
+#
+# Scope: static frontend only. No backend, no database, no secrets.
+# Trigger is manual (workflow_dispatch) and deployment is restricted to the
+# approved `mani` branch.
+
+name: Deploy frontend to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restrict to the approved mani branch
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/mani" ]; then
+            echo "Refused: GitHub Pages deployment is restricted to the mani branch (got ${GITHUB_REF})."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies (repository root)
+        run: npm ci
+
+      - name: Build shared workspace
+        run: npm run build:shared
+
+      - name: Build frontend for GitHub Pages
+        run: npm run build:frontend
+        env:
+          VITE_BASE_PATH: /SuperMarket_ERP/
+          VITE_ROUTER_MODE: hash
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/frontend/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/mani'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
