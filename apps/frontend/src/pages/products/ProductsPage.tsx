@@ -397,7 +397,7 @@ export function ProductsPage() {
             {paginatedProducts.length === 0 ? (
               <div className="text-center py-5">
                 <img
-                  src="/images/empty-stock.jpg"
+                  src={`${import.meta.env.BASE_URL}images/empty-stock.jpg`}
                   alt="No Record Found"
                   className="mb-3"
                   style={{

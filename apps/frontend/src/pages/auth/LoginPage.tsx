@@ -4,12 +4,14 @@ import logoImg from '../../assets/images/logo.png';
 import loginVideo from '../../assets/images/gemini_generated_video_e03c416d.mp4';
 import './LoginPage.css';
 
+// BASE_URL is '/' locally and '/SuperMarket_ERP/' on GitHub Pages, so the same
+// code works for both the local build and the Pages build.
 const BILLING_ITEMS = [
-  { name: 'Fresh Milk 1L', price: 65, image: '/images/products/milk.png' },
-  { name: 'Whole Wheat Bread', price: 48, image: '/images/products/bread.png' },
-  { name: 'Farm Fresh Eggs (12)', price: 96, image: '/images/products/eggs.png' },
-  { name: 'Fresh Red Apples', price: 140, image: '/images/products/apples.png' },
-  { name: 'Pure Cooking Oil 1L', price: 165, image: '/images/products/oil.png' },
+  { name: 'Fresh Milk 1L', price: 65, image: `${import.meta.env.BASE_URL}images/products/milk.png` },
+  { name: 'Whole Wheat Bread', price: 48, image: `${import.meta.env.BASE_URL}images/products/bread.png` },
+  { name: 'Farm Fresh Eggs (12)', price: 96, image: `${import.meta.env.BASE_URL}images/products/eggs.png` },
+  { name: 'Fresh Red Apples', price: 140, image: `${import.meta.env.BASE_URL}images/products/apples.png` },
+  { name: 'Pure Cooking Oil 1L', price: 165, image: `${import.meta.env.BASE_URL}images/products/oil.png` },
 ];
 
 export function LoginPage() {
