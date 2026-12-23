@@ -2,6 +2,7 @@
 
 **Architecture version:** 1.0 · **Approved:** 18 December 2026 · **Branch:** `mani`
 **Status:** Approved contract **shape**; endpoints below are the planned surface — implementation arrives phase by phase. No endpoint exists until its phase is implemented.
+**Implemented today:** the Phase 01B foundation endpoints in §1a (health, liveness, readiness, product AI detection stub) and the conventions/error model below. Everything else is still planned only.
 
 Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`BUSINESS_RULES.md`](BUSINESS_RULES.md) · [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) · [`TESTING_CHECKLIST.md`](TESTING_CHECKLIST.md)
 
@@ -10,6 +11,11 @@ Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`BUSINESS_RULES.md`](BUSINES
 ## 1. Conventions
 
 - Base path: `/api/v1`. JSON requests/responses. NestJS + class-validator DTOs; **server validates everything**.
+- **Versioning (ADR-026 C1):** URI versioning with `defaultVersion: '1'`, so business routes are literally `/api/v1/…`. Nest inserts the `v` itself — a `defaultVersion` of `'v1'` would yield `/api/vv1/…`, which must 404 (verified). Health endpoints are `VERSION_NEUTRAL` and therefore carry **no** version segment.
+- **Request id:** every response carries `X-Request-Id`. An inbound value is honoured only when it matches `^[A-Za-z0-9._:-]{1,128}$`; otherwise a UUID is generated. It is echoed on the response and CORS-exposed, and appears as `requestId` in every error body and access-log line.
+- **Security headers (ADR-026 C3):** Helmet on every response. Only direct TLS or `X-Forwarded-Proto: https` from the configured immediate proxy peer enables CSP `upgrade-insecure-requests` and HSTS. Default: no trusted proxy. CSP is never relaxed for Swagger.
+- **CORS:** allowlist from `CORS_ORIGINS` → `CORS_ORIGIN` → (non-production) `http://localhost:5173`, `http://127.0.0.1:5173` → `[]` in production. Requests without an `Origin` are allowed. `credentials: true` is only ever combined with the allowlist.
+- **Documentation:** Swagger UI at `/api/docs` (JSON `/api/docs-json`, YAML `/api/docs-yaml`), enabled outside production and **disabled in production** unless `ENABLE_SWAGGER=true` (ADR-026).
 - Auth: `Authorization: Bearer <token>` from local session login. Offline-capable.
 - Money/quantity over the wire: **strings** for decimal-safe transport (e.g. `"12.50"`), converted to `NUMERIC` server-side. Never binary floats.
 - Dates: ISO-8601; business dates interpreted in `Asia/Kolkata`.
@@ -18,18 +24,22 @@ Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`BUSINESS_RULES.md`](BUSINES
 ### Error model (structured, uniform)
 
 ```json
-{ "statusCode": 409, "code": "IDEMPOTENCY_KEY_REUSED", "message": "human readable", "details": { } }
+{ "statusCode": 409, "code": "IDEMPOTENCY_KEY_REUSED", "message": "human readable", "details": { }, "requestId": "uuid" }
 ```
+
+`requestId` is present on every error produced after the request-id middleware runs. `details` is omitted when there is nothing further to say. `5xx` responses never carry a stack trace or a database message.
 
 | HTTP | Typical codes |
 |---|---|
-| 400 | `VALIDATION_FAILED`, `INVALID_STATE` |
+| 400 | `VALIDATION_FAILED` (with `details.violations[]`), `INVALID_STATE` |
 | 401 | `UNAUTHENTICATED`, `SESSION_EXPIRED` |
 | 403 | `FORBIDDEN` |
 | 404 | `NOT_FOUND` |
 | 409 | `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_FINGERPRINT_MISMATCH`, `INSUFFICIENT_STOCK`, `SEQUENCE_CONFLICT`, `DUPLICATE_BARCODE`, `LAST_ADMIN` |
 | 422 | `RETURN_CAP_EXCEEDED`, `REFUND_CAP_EXCEEDED`, `NEGATIVE_STOCK`, `LOYALTY_INSUFFICIENT` |
-| 503 | `SYNC_UNAVAILABLE` (sync endpoints only — never checkout) |
+| 500 | `INTERNAL_ERROR` (message only — no stack, no details) |
+| 503 | `SYNC_UNAVAILABLE` (sync endpoints only — never checkout) · `DATABASE_UNAVAILABLE` (readiness only) |
+| — | startup-only: `ENV_VALIDATION_FAILED`, `CLOUD_RUNTIME_NOT_IMPLEMENTED` (returned as a value-free JSON line on stderr; the process exits 1) |
 
 ### Idempotency (mutations that create financial/loyalty/stock effects)
 
@@ -42,6 +52,22 @@ Companion: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`BUSINESS_RULES.md`](BUSINES
 ### Optimistic concurrency
 
 Document updates that are allowed pre-posting use `If-Match`/version field → `409 VERSION_CONFLICT`. Posted documents have no update endpoint (reversal only).
+
+## 1a. Implemented endpoints (Phase 01B)
+
+**Incoming encoding (01B-SR1):** omit `Content-Encoding` or send a single `identity` token (case-insensitive, HTTP outer whitespace permitted). Empty, duplicate, combined, compressed and other unsupported values return `415 UNSUPPORTED_CONTENT_ENCODING` in the standard error envelope before body parsing. `Accept-Encoding` is independent. Normal CORS preflight remains enabled. Both default parsers enforce 100 KiB; bodies above the limit are rejected before routing with `413 PAYLOAD_TOO_LARGE` (`Request body exceeds the permitted size`, request ID, no stack).
+
+| Method | Path | Status | Response |
+|---|---|---|---|
+| GET | `/api/health` | ✅ live (unchanged contract, C5) | `200 {"status":"ok","service":"billing-inventory-backend","timestamp":"<ISO-8601>"}` — never touches the database |
+| GET | `/api/health/live` | ✅ live (additive) | `200` same body plus `uptimeSeconds` |
+| GET | `/api/health/ready` | ✅ live (additive) | `200 {"status":"ready","service":"…","timestamp":"…","scope":"connectivity","checks":{"database":{"status":"up","latencyMs":18}}}` · on failure `503 {"statusCode":503,"code":"DATABASE_UNAVAILABLE","message":"Database is not reachable","details":{"checks":{"database":{"status":"down","reason":"unreachable"}}},"requestId":"…"}` |
+| POST | `/api/v1/products/ai-detect` | ✅ live (prototype stub) | `{ imageBase64: string }` → `{ detected: false }` / AI result when `GEMINI_API_KEY` is set; `400 VALIDATION_FAILED` on a non-string `imageBase64` |
+| GET | `/api/docs`, `/api/docs-json`, `/api/docs-yaml` | ✅ live outside production | Swagger UI / OpenAPI document |
+
+**Readiness scope (ADR-026 C2):** `scope: "connectivity"` is explicit — with the current zero-model schema the check proves the database is reachable, **not** that migrations or schema are in place. Readiness is bounded (2000 ms budget, 1000 ms result TTL, single-flight) and a database outage never affects liveness or terminates the process.
+
+**Not implemented:** every other endpoint in §3, including `auth`, `rbac`, `products` CRUD, `inventory`, `purchases`, `customers`, `loyalty`, `sales`, `returns`, `reports` and `sync`.
 
 ## 2. Permission codes (dynamic RBAC)
 

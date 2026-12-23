@@ -53,6 +53,15 @@ Frontend: React + TypeScript + Vite + Bootstrap 5.3 SPA served from the same loc
 
 Single-store MVP: exactly one active branch in production. All operational tables still carry `branchId` (UUID) for future multi-branch support.
 
+### Runtime mode isolation (ADR-026 C4)
+
+The process declares `APP_RUNTIME_MODE` ∈ {`local`,`cloud`}, default **`local`**.
+
+- **`local` (the only mode that runs today):** `DATABASE_URL` and `SHADOW_DATABASE_URL` must target `localhost`, a loopback IP or an RFC1918 private IP **literal** in every `NODE_ENV` — hostnames (including cloud provider hostnames) and `host=`/`hostaddr=` query options are rejected, so no DNS lookup and no redirect past the validated host is possible. **`CLOUD_DATABASE_URL` is never read, parsed or connected to.** Startup fails closed before Nest initialisation if any rule is broken.
+- **`cloud`:** fails closed with `CLOUD_RUNTIME_NOT_IMPLEMENTED` until the dedicated cloud runtime exists (Phase 01F). It is not a partially-working mode.
+
+Consequence: a Render redeploy of Phase 01B code is **not** possible until 01F, because the cloud host is not an approved `local` target. The existing Render service keeps its pre-01B build.
+
 ## 5. Module responsibilities
 
 | Module | Owns | Key invariants (see BUSINESS_RULES.md) |
@@ -104,6 +113,17 @@ Authorized reversal + replacement only; never destructive edit of posted financi
 - RBAC enforced server-side on every protected endpoint; frontend hiding is cosmetic only.
 - AuditLog on: auth events, RBAC changes, reversals, refunds, sync recovery.
 
+**Baseline HTTP security (implemented in Phase 01B, ADR-026):**
+
+- Helmet on every response. HSTS and CSP `upgrade-insecure-requests` require TLS or a single HTTPS declaration from the explicitly approved direct proxy peer (ADR-026 C3 closure). `TRUSTED_PROXY_IP` defaults to no trust. Restrict ingress and require header replacement at that peer. No Swagger CSP exception.
+- 01B-SR1: after request ID, CORS and access logging, accept only absent or single `identity` request encoding before Nest's default JSON and extended form body parsers. Keep both 100 KiB limits and the existing validation pipe. See [API contract](API_CONTRACTS.md).
+- Origin allowlist for CORS; requests without an `Origin` are allowed; `credentials: true` only ever combined with the allowlist.
+- Global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`, `stopAtFirstError`).
+- `X-Request-Id` correlation on every response and in every error body and log line.
+- Startup environment validation **before** Nest initialisation; failure emits a value-free JSON line and exits 1 — raw env values, DB URLs, credentials, auth headers and cookies are never printed.
+- Swagger UI disabled in production by default.
+- Structured JSON access/error logging with secret redaction (`common/logger/redact.ts`).
+
 ## 9. Backup vs sync (explicit)
 
 | | Backup | Sync |
@@ -127,6 +147,8 @@ Microservices · Redis · Kafka or external message queues · Electron · indepe
 
 ## 12. Environments, config, observability
 
-- Config via env with startup validation (`DATABASE_URL`, JWT secret, TZ=`Asia/Kolkata`, sync endpoint optional).
-- Structured logs (no secrets/tokens/PANs). Health endpoint for local ops. Failed sync events visible in admin UI (Phase 11).
-- Error model: HTTP status + code + message + optional details (see API_CONTRACTS.md).
+- Config via env with startup validation **before** `NestFactory.create`: `APP_RUNTIME_MODE`, `DATABASE_URL`, `SHADOW_DATABASE_URL`, `TZ=Asia/Kolkata`, `NODE_ENV`, `PORT`, `HOST`, `LOG_LEVEL`, `CORS_ORIGIN(S)`, `ENABLE_SWAGGER`, `ENABLE_CLOUD_SIM`; JWT secret is required from Phase 02 onward (not in Phase 01B). The single root `.env` is loaded by `ConfigModule` (`envFilePath: ['../../.env','.env']`) with process environment winning; validation never prints a value.
+- Structured JSON logs (no secrets/tokens/PANs; redaction in `common/logger/redact.ts`) with one access line per completed response and `X-Request-Id` correlation. `LOG_LEVEL` gates verbosity.
+- Health: `GET /api/health` (liveness, DB-independent), `GET /api/health/live`, `GET /api/health/ready` (DB connectivity only, `scope: "connectivity"`). A database outage never terminates the process and never affects liveness. Failed sync events visible in admin UI (Phase 11).
+- Error model: HTTP status + code + message + optional details + `requestId` (see API_CONTRACTS.md).
+- API documentation: `/api/docs` (Swagger UI), on outside production, off in production.

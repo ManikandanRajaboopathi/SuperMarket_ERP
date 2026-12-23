@@ -1,13 +1,30 @@
 import { Body, Controller, Post } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiHeader,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { AiDetectRequestDto } from './dto/ai-detect.request';
 
-interface AiDetectBody {
-  imageBase64: string;
-}
-
+@ApiTags('products')
 @Controller('products')
 export class ProductsController {
   @Post('ai-detect')
-  async detectProduct(@Body() body: AiDetectBody) {
+  @ApiOperation({
+    summary: 'Detect a supermarket product from an image (optional AI integration)',
+    description:
+      'Optional integration. Requires `GEMINI_API_KEY`; without it the endpoint reports that it is not configured. Never a prerequisite for local billing.',
+  })
+  @ApiHeader({
+    name: 'X-Goog-Api-Key',
+    required: false,
+    description: 'Server-supplied integration key; never sent by a client',
+  })
+  @ApiOkResponse({ description: 'Detection result, or a structured not-configured/invalid payload' })
+  @ApiBadRequestResponse({ description: 'Payload failed DTO validation' })
+  async detectProduct(@Body() body: AiDetectRequestDto) {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === 'your-gemini-api-key-here') {
       return {
@@ -36,11 +53,13 @@ export class ProductsController {
       'gstRate (number, one of 0, 5, 12, 18, 28).',
     ].join(' ');
 
+    // The key travels in a header rather than a query string so it can never be
+    // captured by an error message, an access log or a proxy log (C6).
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: [
             {
@@ -49,7 +68,7 @@ export class ProductsController {
           ],
           generationConfig: { responseMimeType: 'application/json' },
         }),
-      }
+      },
     );
 
     if (!res.ok) {

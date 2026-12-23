@@ -1,6 +1,6 @@
 # HOSTING_DEPLOYMENT_PLAN.md — Yaazhi Super Store ERP
 
-**Status:** 🟢 **PARTIALLY IMPLEMENTED** — Render backend deployed by the owner; GitHub Pages preparation prepared in the working tree (workflow **not yet committed or run**) · **Created:** 22 December 2026 · **Updated:** 22 December 2026
+**Status:** 🟢 **PARTIALLY IMPLEMENTED** — Render backend deployed by the owner (pre-Phase-01B build); GitHub Pages **prepared, committed and deployed** 22 Dec 2026 (run `50996044608`, success; live smoke 41/41) · **Created:** 22 December 2026 · **Updated:** 22 December 2026
 **Branch:** `mani` · **Repository:** `ManikandanRajaboopathi/SuperMarket_ERP` (PUBLIC, default branch `main`)
 
 > This document is a deployment **readiness audit and plan**. Where a step has been carried out it is marked explicitly. Nothing is pushed, and no workflow is run, without the owner's instruction.
@@ -100,6 +100,8 @@ npm --workspace=apps/backend run start:prod     # == node dist/main, cwd apps/ba
 `SHADOW_DATABASE_URL`, `CORS_ORIGIN` fallback, `VITE_*`, `GEMINI_API_KEY` must **not** be copied into the repository or into GitHub Pages assets.
 
 ### 1.4 Neon pooled vs direct
+
+**01B-SR1:** owner confirmation of local primary/shadow and Neon credential rotation is pending. Inventory direct/pooled consumers and the unverified Render database binding privately before rotating a shared role. Coordinate hosted changes separately. Verify new logins and revocation; record status only. Local dependency fixes do not patch the existing Render artifact. Production remains blocked.
 
 - **Runtime (a hosted backend) → pooled endpoint.** Pooled connections are required behind a serverless/platform runtime with connection churn.
 - **`prisma migrate` → direct (unpooled) endpoint**, via `CLOUD_DIRECT_DATABASE_URL`. Prisma migrations must not run through PgBouncer (ADR-023).

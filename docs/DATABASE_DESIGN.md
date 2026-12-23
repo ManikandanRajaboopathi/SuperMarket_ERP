@@ -237,3 +237,30 @@ SELECT datname, datacl FROM pg_database
 -- As each new role (must FAIL with "permission denied" / "does not exist"):
 --   /usr/lib/postgresql/18/bin/psql -h 127.0.0.1 -U yaazhi_test_user -d yaazhi_dev -c 'select 1'
 ```
+
+## 9. Runtime database target enforcement (Phase 01B, ADR-026 C4)
+
+Enforced in code before Nest initialisation (`apps/backend/src/common/config/env.validation.ts`) — **not** a convention and **not** a UI-only rule. No schema, migration, role or database object is created or changed by this section.
+
+**Approved targets** — the host of `DATABASE_URL` and `SHADOW_DATABASE_URL` must be one of:
+
+| Accepted | Rejected |
+|---|---|
+| `localhost` | any other hostname (`neon.tech`, `ep-….neon.tech`, `db.example.com`) |
+| IPv4 loopback literal (`127.0.0.0/8`) | any public IPv4 literal (`203.0.113.10`, `0.0.0.0`) |
+| RFC1918 IPv4 literal (`10/8`, `172.16/12`, `192.168/16`) | out-of-range `172.15/…`, `172.32/…`, `192.169/…`, `11/8` |
+| `::1`, `[::1]`, `::ffff:127.0.0.1` | `::ffff:<public>` |
+| — | `localhost.` (trailing dot), `0x7f000001`, `127.0.0.1.evil.example.com` |
+
+**Rules:**
+
+- **IP literals only — no hostnames and no DNS.** This keeps local startup independent of external name resolution and makes a cloud host impossible to express.
+- Applied in **every** `NODE_ENV`, including production.
+- `DATABASE_URL` and `SHADOW_DATABASE_URL` are validated **independently**, and the shadow must differ from the primary.
+- Query options `host=` and `hostaddr=` are rejected on either URL — they would redirect the connection past the validated host.
+- **`CLOUD_DATABASE_URL` is never read, parsed or connected to** in `local` mode. It is not part of this contract.
+- `APP_RUNTIME_MODE=cloud` fails closed with `CLOUD_RUNTIME_NOT_IMPLEMENTED` until Phase 01F.
+
+**Failure behaviour:** a single JSON line on stderr naming only the offending **variable** and a fixed rule text (never a value, host, user or password), then exit code 1.
+
+**Consequence for hosting:** Phase 01B code cannot run on Render against a cloud database until Phase 01F introduces the cloud runtime. The deployed Render service keeps its pre-01B build; its `/api/health` is unaffected.
